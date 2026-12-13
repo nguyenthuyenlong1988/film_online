@@ -1,0 +1,12 @@
+# Chặn tuyệt đối thực thi file PHP / script và tắt liệt kê thư mục trong uploads/
+Options -ExecCGI -Indexes
+
+<FilesMatch "\.(php|phtml|php3|php4|php5|php8|phar|pl|py|jsp|asp|sh|cgi)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>

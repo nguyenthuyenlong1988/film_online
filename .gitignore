@@ -1,0 +1,17 @@
+# Cấu hình bí mật & biến môi trường
+backend/config/google.php
+.env
+.env.local
+.env.production
+
+# File ảnh đại diện do người dùng tải lên (giữ lại thư mục nhờ .gitkeep)
+backend/uploads/avatars/*
+!backend/uploads/avatars/.gitkeep
+
+# Log & file tạm hệ điều hành / IDE
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

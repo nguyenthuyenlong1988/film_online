@@ -1,0 +1,16 @@
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Chuyển tiếp header Authorization vào PHP trên Apache/XAMPP
+    RewriteCond %{HTTP:Authorization} ^(.*)
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%1]
+
+    # Cho phép truy cập trực tiếp file/thư mục tồn tại (VD: uploads/avatars/..., test-api.php)
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+
+    # Chuyển toàn bộ các request /api/... về index.php
+    RewriteRule ^ index.php [QSA,L]
+</IfModule>

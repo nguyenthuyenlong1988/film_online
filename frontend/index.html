@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Film Online — Xem phim trực tuyến chất lượng cao</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/style.css?v=14">
+</head>
+<body>
+    <div id="navbar-container"></div>
+
+    <!-- Hero Banner Slider phong cách điện ảnh (Tophim / Netflix) -->
+    <section id="heroSliderSection" class="hero-slider-wrap d-none" aria-label="Phim nổi bật">
+        <div id="heroCarousel" class="carousel slide carousel-fade" data-bs-ride="carousel" data-bs-interval="6000">
+            <div class="carousel-inner" id="heroCarouselInner"></div>
+            <!-- Thanh thumbnail chọn phim ở góc phải dưới -->
+            <div class="hero-thumbs-bar" id="heroThumbsBar" aria-label="Chọn slide phim nổi bật"></div>
+        </div>
+    </section>
+
+    <main class="container py-4">
+        <!-- CHẾ ĐỘ TRANG CHỦ: Các vùng phim dạng slide ngang (Xem Tiếp + Quốc gia / Loại phim) -->
+        <div id="homeShelvesContainer">
+            <!-- Khu vực Xem Tiếp (chỉ hiển thị khi đã đăng nhập & có lịch sử) -->
+            <section id="continueWatchingSection" class="shelf-section d-none">
+                <div class="shelf-header-row">
+                    <h2 class="shelf-heading">Xem Tiếp</h2>
+                    <a href="profile.html#history" class="shelf-view-all">Xem toàn bộ &rsaquo;</a>
+                </div>
+                <div class="shelf-slider-box">
+                    <button type="button" class="shelf-nav-btn prev is-hidden" aria-label="Lướt trái">&lsaquo;</button>
+                    <div id="continueWatchingTrack" class="shelf-track"></div>
+                    <button type="button" class="shelf-nav-btn next" aria-label="Lướt phải">&rsaquo;</button>
+                </div>
+            </section>
+
+            <!-- Top 10 Phim bộ được xem nhiều nhất -->
+            <section id="top10SeriesSection" class="shelf-section d-none">
+                <div class="shelf-header-row">
+                    <h2 class="shelf-heading">Top 10 phim bộ được xem nhiều nhất</h2>
+                    <a href="index.html?type=series" class="shelf-view-all">Xem toàn bộ &rsaquo;</a>
+                </div>
+                <div class="shelf-slider-box">
+                    <button type="button" class="shelf-nav-btn prev is-hidden" aria-label="Lướt trái">&lsaquo;</button>
+                    <div id="top10SeriesTrack" class="shelf-track top10-track"></div>
+                    <button type="button" class="shelf-nav-btn next" aria-label="Lướt phải">&rsaquo;</button>
+                </div>
+            </section>
+
+            <!-- Top 10 Phim lẻ được xem nhiều nhất -->
+            <section id="top10SingleSection" class="shelf-section d-none">
+                <div class="shelf-header-row">
+                    <h2 class="shelf-heading">Top 10 phim lẻ được xem nhiều nhất</h2>
+                    <a href="index.html?type=single" class="shelf-view-all">Xem toàn bộ &rsaquo;</a>
+                </div>
+                <div class="shelf-slider-box">
+                    <button type="button" class="shelf-nav-btn prev is-hidden" aria-label="Lướt trái">&lsaquo;</button>
+                    <div id="top10SingleTrack" class="shelf-track top10-track"></div>
+                    <button type="button" class="shelf-nav-btn next" aria-label="Lướt phải">&rsaquo;</button>
+                </div>
+            </section>
+
+            <!-- Các vùng phim theo Quốc gia & Loại phim (mỗi vùng tối đa 7 phim) -->
+            <div id="featuredShelvesList">
+                <div class="text-center py-5 text-secondary">
+                    <div class="spinner-border text-danger" role="status"></div>
+                    <p class="mt-2 mb-0">Đang tải danh mục phim...</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- CHẾ ĐỘ DANH MỤC / TÌM KIẾM / XEM TOÀN BỘ (Layout 8 cột tối giản giống Tophim) -->
+        <div id="catalogSection" class="d-none">
+            <section class="mb-4">
+                <h1 class="catalog-header-title" id="moviesSectionTitle">Khám phá phim</h1>
+
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <button type="button" class="catalog-filter-toggle" id="btnToggleFilterPanel" aria-expanded="false">
+                        <span>&#9783; Bộ lọc</span>
+                        <span id="activeFilterCount" class="catalog-filter-count d-none">0</span>
+                    </button>
+                    <div id="moviesStatus" class="text-secondary small"></div>
+                </div>
+
+                <!-- Bảng bộ lọc thu gọn/mở rộng -->
+                <div id="catalogFilterPanel" class="catalog-filter-panel d-none">
+                    <div class="row g-3 align-items-end">
+                        <div class="col-12 col-md-4">
+                            <label class="form-label small text-secondary mb-1">Loại phim</label>
+                            <div class="btn-group btn-group-sm w-100" role="group" aria-label="Lọc loại phim">
+                                <button type="button" class="btn btn-dark-subtle active" data-type-filter="">Tất cả</button>
+                                <button type="button" class="btn btn-dark-subtle" data-type-filter="single">Phim lẻ</button>
+                                <button type="button" class="btn btn-dark-subtle" data-type-filter="series">Phim bộ</button>
+                            </div>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label for="countryFilterSelect" class="form-label small text-secondary mb-1">Quốc gia</label>
+                            <select id="countryFilterSelect" class="form-select form-select-sm form-select-dark">
+                                <option value="">Tất cả quốc gia</option>
+                            </select>
+                        </div>
+                        <div class="col-12 col-md-4 d-flex justify-content-md-end">
+                            <button type="button" class="btn btn-sm btn-outline-light" id="btnClearAllFilters">
+                                Đặt lại bộ lọc
+                            </button>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small text-secondary mb-2">Thể loại</label>
+                            <div id="categoryFilterBar" class="d-flex flex-wrap gap-2">
+                                <button type="button" class="btn btn-sm btn-netflix" data-category="">Tất cả thể loại</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Lưới poster 8 cột tối giản -->
+            <section>
+                <div id="moviesGrid" class="catalog-grid-8">
+                    <div class="text-center py-5 text-secondary" style="grid-column: 1 / -1;">
+                        <div class="spinner-border text-danger" role="status"></div>
+                        <p class="mt-2 mb-0">Đang tải danh sách phim...</p>
+                    </div>
+                </div>
+
+                <!-- Phân trang dạng pill: ( < ) [ Trang [ 1 ] / N ] ( > ) -->
+                <div id="moviesPagination" class="catalog-pagination-bar"></div>
+            </section>
+        </div>
+    </main>
+
+    <div id="footer-container"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="assets/js/api.js"></script>
+    <script src="assets/js/auth.js?v=7"></script>
+    <script src="assets/js/home.js?v=13"></script>
+</body>
+</html>
