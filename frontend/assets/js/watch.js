@@ -84,6 +84,12 @@ function selectEpisode(episode, options = {}) {
         iframe.src = buildDrivePreviewUrl(episode.gdrive_id);
     }
 
+    const externalDriveBtn = document.getElementById('btnOpenDriveExternal');
+    if (externalDriveBtn && episode.gdrive_id) {
+        externalDriveBtn.href = `https://drive.google.com/file/d/${encodeURIComponent(episode.gdrive_id)}/view`;
+        externalDriveBtn.classList.remove('d-none');
+    }
+
     const epLabel = document.getElementById('currentEpisodeLabel');
     if (epLabel) {
         epLabel.textContent = `🎬 ${episode.title || 'Tập ' + episode.episode_number}`;
@@ -464,6 +470,36 @@ async function initWatchPage() {
         document.getElementById('btnDismissResume')?.addEventListener('click', () => {
             document.getElementById('resumeBanner')?.classList.add('d-none');
         });
+        // Phóng toàn màn hình khung player (hỗ trợ tự xoay ngang trên di động)
+        document.getElementById('btnPlayerFullscreen')?.addEventListener('click', async () => {
+            const container = document.getElementById('playerContainer');
+            if (!container) return;
+
+            try {
+                if (document.fullscreenElement) {
+                    await document.exitFullscreen();
+                    return;
+                }
+                if (container.requestFullscreen) {
+                    await container.requestFullscreen();
+                } else if (container.webkitRequestFullscreen) {
+                    container.webkitRequestFullscreen();
+                } else {
+                    // Fallback cho iOS Safari không hỗ trợ requestFullscreen trên div
+                    const driveLink = document.getElementById('btnOpenDriveExternal')?.href;
+                    if (driveLink && driveLink !== '#') {
+                        window.open(driveLink, '_blank', 'noopener');
+                    }
+                    return;
+                }
+                if (screen.orientation && screen.orientation.lock) {
+                    screen.orientation.lock('landscape').catch(() => {});
+                }
+            } catch {
+                showToast('Hãy xoay ngang điện thoại hoặc bấm "Mở trên Drive" để xem toàn màn hình', 'error');
+            }
+        });
+
         document.getElementById('btnSwitchServer')?.addEventListener('click', () => {
             if (!watchState.currentEpisode?.backup_gdrive_id) return;
             watchState.usingBackupServer = !watchState.usingBackupServer;
@@ -472,6 +508,10 @@ async function initWatchPage() {
                 : watchState.currentEpisode.gdrive_id;
             const iframe = document.getElementById('videoPlayerFrame');
             if (iframe) iframe.src = buildDrivePreviewUrl(targetId);
+            const externalDriveBtn = document.getElementById('btnOpenDriveExternal');
+            if (externalDriveBtn) {
+                externalDriveBtn.href = `https://drive.google.com/file/d/${encodeURIComponent(targetId)}/view`;
+            }
             updateServerSwitchButton();
             showToast(
                 watchState.usingBackupServer

@@ -1645,6 +1645,38 @@ body.has-hero-slider.navbar-scrolled .navbar-dark-custom {
     .movie-card:hover {
         transform: none;
     }
+
+    /* Trình phát tràn mép 100% chiều ngang và đủ chiều cao tối thiểu để Google Drive không bị cắt thanh điều khiển dưới */
+    .player-container {
+        margin-left: -0.75rem;
+        margin-right: -0.75rem;
+        border-radius: 0;
+        border-left: none;
+        border-right: none;
+    }
+
+    .player-container .ratio-16x9 {
+        min-height: 300px;
+    }
+}
+
+.player-container:fullscreen,
+.player-container:-webkit-full-screen {
+    width: 100vw;
+    height: 100vh;
+    margin: 0;
+    border: none;
+    border-radius: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: #000000;
+}
+
+.player-container:fullscreen .ratio,
+.player-container:-webkit-full-screen .ratio {
+    width: 100%;
+    height: 100%;
 }
 
 /* Mobile & Tablet Navbar Collapse + Profile Tabs */

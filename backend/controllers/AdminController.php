@@ -78,6 +78,27 @@ class AdminController
     }
 
     /**
+     * Tự động chuyển link chia sẻ ảnh Google Drive (/file/d/{ID}/view, ?id={ID})
+     * sang link ảnh trực tiếp hoạt động trong thẻ <img> & CSS background-image
+     */
+    private static function normalizeImageUrl(?string $url, int $width = 1000): ?string
+    {
+        if ($url === null) {
+            return null;
+        }
+        $trimmed = trim($url);
+        if ($trimmed === '') {
+            return null;
+        }
+
+        if (preg_match('#drive\.google\.com/(?:file/d/|open\?id=|uc\?[^"\']*id=)([a-zA-Z0-9_-]{10,100})#i', $trimmed, $m)) {
+            return sprintf('https://drive.google.com/thumbnail?id=%s&sz=w%d', $m[1], $width);
+        }
+
+        return $trimmed;
+    }
+
+    /**
      * Format bản ghi phim chuẩn JSON
      *
      * @param array<string, mixed> $row
@@ -136,8 +157,8 @@ class AdminController
         $title = trim((string) ($body['title'] ?? ''));
         $slugInput = trim((string) ($body['slug'] ?? ''));
         $description = isset($body['description']) ? trim((string) $body['description']) : null;
-        $posterUrl = isset($body['poster_url']) ? trim((string) $body['poster_url']) : null;
-        $backdropUrl = isset($body['backdrop_url']) ? trim((string) $body['backdrop_url']) : null;
+        $posterUrl = self::normalizeImageUrl(isset($body['poster_url']) ? (string) $body['poster_url'] : null, 1000);
+        $backdropUrl = self::normalizeImageUrl(isset($body['backdrop_url']) ? (string) $body['backdrop_url'] : null, 1600);
         $country = isset($body['country']) && trim((string) $body['country']) !== ''
             ? trim((string) $body['country'])
             : 'Mỹ';
@@ -245,11 +266,11 @@ class AdminController
             : $existing['description'];
 
         $posterUrl = array_key_exists('poster_url', $body)
-            ? (trim((string) $body['poster_url']) !== '' ? trim((string) $body['poster_url']) : null)
+            ? self::normalizeImageUrl($body['poster_url'] !== null ? (string) $body['poster_url'] : null, 1000)
             : $existing['poster_url'];
 
         $backdropUrl = array_key_exists('backdrop_url', $body)
-            ? (trim((string) $body['backdrop_url']) !== '' ? trim((string) $body['backdrop_url']) : null)
+            ? self::normalizeImageUrl($body['backdrop_url'] !== null ? (string) $body['backdrop_url'] : null, 1600)
             : ($existing['backdrop_url'] ?? null);
 
         $country = array_key_exists('country', $body)

@@ -52,6 +52,148 @@ let deleteMovieModalInstance = null;
 let episodesModalInstance = null;
 let pendingDeleteMovieId = null;
 let activeEpisodesMovie = null;
+let categorySearchableSelect = null;
+let countrySearchableSelect = null;
+
+/**
+ * Chuẩn hóa chuỗi tiếng Việt không dấu để tìm kiếm nhanh trong pulldown
+ */
+function normalizeSearchText(str) {
+    return String(str || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .trim();
+}
+
+/**
+ * Tạo component Pulldown có ô tìm kiếm (Dark Mode)
+ */
+function createSearchableSelect({ wrapId, hiddenInputId, placeholder }) {
+    const wrap = document.getElementById(wrapId);
+    const hiddenInput = document.getElementById(hiddenInputId);
+    if (!wrap || !hiddenInput) {
+        return { setOptions: () => {}, setValue: () => {}, close: () => {} };
+    }
+
+    const trigger = wrap.querySelector('.admin-ss-trigger');
+    const menu = wrap.querySelector('.admin-ss-menu');
+    const searchInput = wrap.querySelector('.admin-ss-search');
+    const listEl = wrap.querySelector('.admin-ss-list');
+
+    let options = [];
+    let currentValue = '';
+
+    const updateTriggerLabel = () => {
+        const matched = options.find((o) => String(o.value) === String(currentValue));
+        if (matched) {
+            trigger.textContent = matched.label;
+            trigger.classList.remove('text-secondary');
+        } else if (currentValue) {
+            trigger.textContent = String(currentValue);
+            trigger.classList.remove('text-secondary');
+        } else {
+            trigger.textContent = placeholder;
+            trigger.classList.add('text-secondary');
+        }
+    };
+
+    const renderList = (keyword = '') => {
+        const normKey = normalizeSearchText(keyword);
+        const filtered = normKey
+            ? options.filter((o) => normalizeSearchText(o.label).includes(normKey))
+            : options;
+
+        if (filtered.length === 0) {
+            listEl.innerHTML = '<div class="admin-ss-empty">Không tìm thấy kết quả phù hợp</div>';
+            return;
+        }
+
+        listEl.innerHTML = filtered
+            .map((opt) => {
+                const isActive = String(opt.value) === String(currentValue);
+                return `
+                    <button
+                        type="button"
+                        class="admin-ss-option ${isActive ? 'active' : ''}"
+                        data-value="${escapeHtml(opt.value)}"
+                    >
+                        <span>${escapeHtml(opt.label)}</span>
+                        ${isActive ? '<span>✓</span>' : ''}
+                    </button>
+                `;
+            })
+            .join('');
+
+        listEl.querySelectorAll('.admin-ss-option').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const val = btn.getAttribute('data-value') || '';
+                api.setValue(val);
+                api.close();
+            });
+        });
+    };
+
+    const open = () => {
+        // Đóng các pulldown khác đang mở
+        document.querySelectorAll('.admin-ss-menu').forEach((m) => {
+            if (m !== menu) m.classList.add('d-none');
+        });
+        menu.classList.remove('d-none');
+        if (searchInput) {
+            searchInput.value = '';
+            renderList('');
+            setTimeout(() => searchInput.focus(), 10);
+        } else {
+            renderList('');
+        }
+    };
+
+    const close = () => {
+        menu.classList.add('d-none');
+    };
+
+    trigger.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (menu.classList.contains('d-none')) {
+            open();
+        } else {
+            close();
+        }
+    });
+
+    menu.addEventListener('click', (e) => e.stopPropagation());
+
+    searchInput?.addEventListener('input', () => {
+        renderList(searchInput.value);
+    });
+
+    searchInput?.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            close();
+            trigger.focus();
+        }
+    });
+
+    document.addEventListener('click', close);
+
+    const api = {
+        setOptions(newOptions) {
+            options = Array.isArray(newOptions) ? newOptions : [];
+            updateTriggerLabel();
+        },
+        setValue(val) {
+            currentValue = val !== null && val !== undefined ? String(val) : '';
+            hiddenInput.value = currentValue;
+            updateTriggerLabel();
+        },
+        close,
+    };
+
+    updateTriggerLabel();
+    return api;
+}
 
 /**
  * Wrapper gọi API dành riêng cho thư mục /frontend/admin/
@@ -183,25 +325,13 @@ async function loadAdminFilters() {
             ].join('');
         }
 
-        // Đồng bộ danh mục vào Modal Thêm/Sửa phim
-        const formCatSelect = document.getElementById('movieFormCategory');
-        if (formCatSelect) {
-            const currentVal = formCatSelect.value;
-            formCatSelect.innerHTML = [
-                '<option value="">-- Chọn thể loại --</option>',
-                ...adminState.categories.map(
-                    (c) => `<option value="${c.id}">${escapeHtml(c.name)}</option>`
-                ),
-            ].join('');
-            if (currentVal) formCatSelect.value = currentVal;
-        }
-
-        const countryDatalist = document.getElementById('adminCountryDatalist');
-        if (countryDatalist) {
-            countryDatalist.innerHTML = adminState.countries
-                .map((c) => `<option value="${escapeHtml(c)}"></option>`)
-                .join('');
-        }
+        // Đồng bộ danh mục vào Pulldown tìm kiếm trong Modal Thêm/Sửa phim
+        categorySearchableSelect?.setOptions(
+            adminState.categories.map((c) => ({ value: String(c.id), label: c.name }))
+        );
+        countrySearchableSelect?.setOptions(
+            adminState.countries.map((c) => ({ value: c, label: c }))
+        );
     } catch {
         // Bỏ qua nếu lỗi tải danh mục lọc
     }
@@ -396,17 +526,19 @@ function updateImagePreview(boxId, url) {
     const box = document.getElementById(boxId);
     if (!box) return;
 
-    const trimmed = String(url || '').trim();
-    if (!trimmed) {
+    const width = boxId === 'movieBackdropPreviewBox' ? 1600 : 1000;
+    const resolvedUrl = normalizeImageUrl(url, width);
+    if (!resolvedUrl) {
         box.innerHTML = '<span>Chưa có ảnh</span>';
         return;
     }
 
     const img = document.createElement('img');
-    img.src = trimmed;
+    img.referrerPolicy = 'no-referrer';
+    img.src = resolvedUrl;
     img.alt = 'Preview';
     img.onerror = () => {
-        box.innerHTML = '<span class="text-danger px-2 text-center">Link ảnh lỗi</span>';
+        box.innerHTML = '<span class="text-danger px-2 text-center">Link ảnh lỗi (hãy bật chia sẻ công khai nếu là ảnh Drive)</span>';
     };
     box.innerHTML = '';
     box.appendChild(img);
@@ -430,7 +562,10 @@ function openCreateMovieModal() {
     document.getElementById('movieFormModalLabel').textContent = 'Thêm phim mới';
     document.getElementById('btnSaveMovie').textContent = 'Thêm phim';
     document.getElementById('movieFormYear').value = String(new Date().getFullYear());
-    document.getElementById('movieFormCountry').value = 'Mỹ';
+    categorySearchableSelect?.setValue('');
+    countrySearchableSelect?.setValue('Mỹ');
+    categorySearchableSelect?.close();
+    countrySearchableSelect?.close();
     updateImagePreview('moviePosterPreviewBox', '');
     updateImagePreview('movieBackdropPreviewBox', '');
 
@@ -454,8 +589,10 @@ function openEditMovieModal(movieId) {
 
     document.getElementById('movieFormTitle').value = movie.title || '';
     document.getElementById('movieFormSlug').value = movie.slug || '';
-    document.getElementById('movieFormCategory').value = String(movie.category_id || '');
-    document.getElementById('movieFormCountry').value = movie.country || '';
+    categorySearchableSelect?.setValue(movie.category_id ? String(movie.category_id) : '');
+    countrySearchableSelect?.setValue(movie.country || '');
+    categorySearchableSelect?.close();
+    countrySearchableSelect?.close();
     document.getElementById('movieFormType').value = movie.type || 'single';
     document.getElementById('movieFormYear').value = movie.release_year || '';
     document.getElementById('movieFormPoster').value = movie.poster_url || '';
@@ -486,8 +623,8 @@ async function handleMovieFormSubmit(e) {
     const backdropUrl = document.getElementById('movieFormBackdrop').value.trim();
     const description = document.getElementById('movieFormDescription').value.trim();
 
-    if (!title || !categoryId) {
-        showMovieFormError('Vui lòng nhập Tên phim và chọn Thể loại.');
+    if (!title || !categoryId || !country) {
+        showMovieFormError('Vui lòng nhập Tên phim, chọn Thể loại và Quốc gia.');
         return;
     }
 
@@ -1716,6 +1853,17 @@ function bindAdminEvents() {
 async function initAdminPage() {
     const isAdmin = await verifyAdminAccess();
     if (!isAdmin) return;
+
+    categorySearchableSelect = createSearchableSelect({
+        wrapId: 'movieCategorySelectWrap',
+        hiddenInputId: 'movieFormCategory',
+        placeholder: '-- Chọn thể loại --',
+    });
+    countrySearchableSelect = createSearchableSelect({
+        wrapId: 'movieCountrySelectWrap',
+        hiddenInputId: 'movieFormCountry',
+        placeholder: '-- Chọn quốc gia --',
+    });
 
     bindAdminEvents();
     loadDashboardStats();

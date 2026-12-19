@@ -48,6 +48,7 @@ Tài liệu này ghi nhận toàn bộ các cải tiến kỹ thuật và trải
   * Tìm kiếm phim bằng kỹ thuật **Debounce 400ms** giúp giảm tải request và không bị giật giao diện.
   * Kết hợp lọc theo **Thể loại**, **Loại phim (Phim lẻ / Phim bộ)** và tự động đồng bộ tham số lên URL (`history.replaceState`).
 * **Trang xem phim (`watch.html`, `watch.js`):**
+  * **Tối ưu trình phát Google Drive trên di động:** Cho khung phát tràn mép 100% chiều ngang kèm `min-height: 300px` trên điện thoại (`< 768px`) để không bị cắt mất thanh nút điều khiển nổi (âm lượng, cài đặt độ phân giải/tốc độ, fullscreen) của Google Drive; bổ sung thêm nút **⛶ Toàn màn hình** (tự xoay ngang `landscape` khi hỗ trợ) và nút **↗ Mở trên Drive** dự phòng cho iOS/Android.
   * **Tự động ẩn Danh sách tập với Phim lẻ:** Khi `movie.type === 'single'`, khung Danh sách tập phim tự ẩn để giao diện gọn gàng hơn.
   * **Nút đổi server dự phòng:** Tự động hiển thị khi tập phim có `backup_gdrive_id` để người dùng chuyển nguồn nhanh nếu link chính bị giới hạn lượt xem.
   * **Tự động lưu lịch sử ngay khi mở phim:** Khi người dùng đã đăng nhập mở `watch.html`, hệ thống tự động gọi `POST /api/user/history` ghi nhận phim và tập đang mở (đồng thời giữ nguyên mốc thời gian đã lưu trước đó, không ghi đè về `0`).
@@ -66,7 +67,7 @@ Tài liệu này ghi nhận toàn bộ các cải tiến kỹ thuật và trải
 ## 5. Giai đoạn 5 — Giao diện Quản trị (Admin Panel)
 * **Hệ thống Admin Panel hoàn chỉnh (`/frontend/admin/`, `AdminController.php`, `backend/index.php`):**
   * **Bảo mật 2 lớp:** Kiểm tra `access_token` và xác nhận `role === 'admin'` qua `GET /api/user/profile` ở Frontend kết hợp `AuthMiddleware::requireAdmin()` ở Backend.
-  * **Dashboard & CRUD Phim:** 4 thẻ thống kê nhanh (Tổng phim, Phim bộ, Phim lẻ, Thành viên), lọc đa tiêu chí, Modal Thêm/Sửa phim kèm **xem trước trực tiếp ảnh Poster (`2:3`) và Backdrop (`16:9`)**, xóa phim có hộp thoại cảnh báo cascade.
+  * **Dashboard & CRUD Phim:** 4 thẻ thống kê nhanh (Tổng phim, Phim bộ, Phim lẻ, Thành viên), lọc đa tiêu chí, Modal Thêm/Sửa phim có **Pulldown tích hợp tìm kiếm không dấu** cho Thể loại & Quốc gia kèm **xem trước trực tiếp ảnh Poster (`2:3`) và Backdrop (`16:9`)** (tự động chuyển đổi link chia sẻ ảnh Google Drive sang link ảnh trực tiếp `drive.google.com/thumbnail?id=...`), xóa phim có hộp thoại cảnh báo cascade.
   * **Modal CRUD Tập phim thông minh:** Tự gợi ý số tập tiếp theo, dán nguyên link Google Drive tự tách `gdrive_id`/`backup_gdrive_id`, tự lấy `duration_seconds` qua Google Drive API v3 và nút **▶ Thử** mở ngay `watch.html` ở tab mới.
   * **Quản lý Người dùng (`GET/PUT/DELETE /api/admin/users`):** Tìm kiếm/lọc theo vai trò, nâng/hạ quyền `admin` ↔ `user`, xóa tài khoản (có khóa chống tự đổi quyền/tự xóa chính mình).
   * **Quản lý Thể loại & Quốc gia (`categories` & bảng danh mục mới `countries`):** CRUD đầy đủ kèm đếm số phim liên kết (`movie_count`), chặn xóa `409` khi còn phim và tự đồng bộ `movies.country` trong transaction khi đổi tên quốc gia.
@@ -79,4 +80,4 @@ Tài liệu này ghi nhận toàn bộ các cải tiến kỹ thuật và trải
   * Tạo `.gitignore` chặn đẩy `backend/config/google.php`, `.env` và ảnh upload người dùng lên Git công khai; bổ sung file mẫu `backend/config/google.example.php` và `backend/uploads/avatars/.gitkeep`.
   * Tạo `backend/uploads/.htaccess` chặn thực thi mọi file `.php`/script bên trong thư mục upload (chống lỗ hổng webshell).
   * Cập nhật `backend/index.php` hỗ trợ `APP_ENV=production` (tắt `display_errors`, ẩn chi tiết lỗi SQL khỏi JSON trả về và ghi log nội bộ qua `error_log()`) và dọn 2 file test Ngày 1 (`backend/test-api.php`, `frontend/test.html`).
-  * Tự động hóa cấu hình Dev/Production: `database.php` và `cors.php` hỗ trợ đọc biến môi trường (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS`, `CORS_ALLOWED_ORIGIN` hỗ trợ nhiều tên miền) kèm fallback local XAMPP; `frontend/assets/js/api.js` tự nhận diện `localhost` vs domain Production (không còn URL hardcode rải rác).
+  * Tự động hóa cấu hình Dev/Production: `database.php` và `cors.php` hỗ trợ đọc biến môi trường (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS`, `CORS_ALLOWED_ORIGIN` hỗ trợ nhiều tên miền) kèm fallback local XAMPP; gom duy nhất `BACKEND_ORIGIN` & `API_BASE_URL` về `frontend/js/config.js` dùng `window.location.origin` (không ghi cứng `http://` hay `localhost`), tự tương thích HTTP trên XAMPP/LAN và HTTPS trên Hosting.

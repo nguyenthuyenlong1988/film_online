@@ -1,15 +1,7 @@
 // ============================================================================
 // FILM ONLINE — Core API & Utility Helper
+// (Sử dụng BACKEND_ORIGIN và API_BASE_URL được định nghĩa duy nhất tại frontend/js/config.js)
 // ============================================================================
-
-const IS_LOCAL_HOST =
-    window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-const BACKEND_ORIGIN =
-    window.FILM_ONLINE_BACKEND_ORIGIN ||
-    (IS_LOCAL_HOST
-        ? `${window.location.origin}/film_online/backend`
-        : `${window.location.origin}/backend`);
-const API_BASE_URL = `${BACKEND_ORIGIN}/api`;
 
 const STORAGE_TOKEN_KEY = 'film_online_access_token';
 const STORAGE_USER_KEY = 'film_online_user';
@@ -69,6 +61,23 @@ function clearAuthSession() {
  */
 function isLoggedIn() {
     return Boolean(getAccessToken());
+}
+
+/**
+ * Tự động chuyển link chia sẻ ảnh Google Drive sang link ảnh trực tiếp hiển thị được trong <img>
+ */
+function normalizeImageUrl(url, width = 1000) {
+    const trimmed = String(url || '').trim();
+    if (!trimmed) return '';
+
+    const driveMatch = trimmed.match(
+        /drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?[^"']*id=)([a-zA-Z0-9_-]{10,100})/i
+    );
+    if (driveMatch && driveMatch[1]) {
+        return `https://drive.google.com/thumbnail?id=${driveMatch[1]}&sz=w${width}`;
+    }
+
+    return trimmed;
 }
 
 /**
