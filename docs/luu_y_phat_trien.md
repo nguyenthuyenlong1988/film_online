@@ -8,7 +8,7 @@ Tài liệu này tổng hợp các lưu ý quan trọng về bảo mật, cấu 
 
 ### 1.1. Bảo mật Google Drive API Key
 * **Giới hạn quyền API Key:** Vào **Google Cloud Console → APIs & Services → Credentials**, chọn API Key đang dùng và thiết lập **API restrictions** chỉ cho phép gọi duy nhất **Google Drive API** (không để quyền mở cho toàn bộ API khác).
-* **Không đẩy lên Git công khai:** Đã tạo `.gitignore` chặn commit `backend/config/google.php` và `.env` (dùng file mẫu `backend/config/google.example.php` khi chia sẻ repo) và truyền key qua biến môi trường `GOOGLE_DRIVE_API_KEY` khi deploy.
+* **Không đẩy lên Git công khai:** Đã tạo `.gitignore` chặn commit `backend/config/google.php`, `docs/hosting_info.md` (chứa mật khẩu Hosting/FTP/MySQL) và `.env` (dùng file mẫu `backend/config/google.example.php` khi chia sẻ repo), đồng thời truyền key qua biến môi trường `GOOGLE_DRIVE_API_KEY` khi deploy.
 * **Thu hồi & tạo mới nếu lỡ lộ key:** Nếu key từng xuất hiện trong log công khai hoặc repo public, hãy xóa (Revoke) key cũ và tạo key mới ngay lập tức.
 
 ### 1.2. Bảo mật JWT & Cơ sở dữ liệu khi lên Production

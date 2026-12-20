@@ -1,5 +1,6 @@
 # Cấu hình bí mật & biến môi trường
 backend/config/google.php
+docs/hosting_info.md
 .env
 .env.local
 .env.production
