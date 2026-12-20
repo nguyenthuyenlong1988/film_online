@@ -279,11 +279,228 @@ async function loadHeroSlider() {
             });
         });
 
+        // Render thêm Hero Slider dạng Coverflow 3D dành riêng cho thiết bị di động (< 768px)
+        renderMobileHeroSlider(featured);
+
         heroLoaded = true;
         updateHeroVisibility();
     } catch {
         section.classList.add('d-none');
     }
+}
+
+let mobileHeroTimer = null;
+
+/**
+ * Hero Slider dạng Coverflow Poster 3D dành riêng cho di động (< 768px) giống Tophim
+ * Không ảnh hưởng tới Hero Slider trên máy tính (>= 768px)
+ */
+function renderMobileHeroSlider(featured) {
+    const container = document.getElementById('heroMobileSlider');
+    if (!container || !Array.isArray(featured) || featured.length === 0) return;
+
+    const total = featured.length;
+    let activeIdx = 0;
+
+    const resolveImg = (url, fallback) => {
+        const raw = url || fallback;
+        return typeof normalizeImageUrl === 'function' ? normalizeImageUrl(raw) : raw;
+    };
+
+    const cardsHtml = featured
+        .map((movie, idx) => {
+            const poster = escapeHtml(
+                resolveImg(
+                    movie.poster_url || movie.backdrop_url,
+                    'https://placehold.co/320x480/1f1f1f/808080?text=Film+Online'
+                )
+            );
+            const watchUrl = `watch.html?slug=${encodeURIComponent(movie.slug)}`;
+            return `
+                <div class="hero-mobile-card" data-idx="${idx}" data-watch-url="${watchUrl}">
+                    <img src="${poster}" alt="${escapeHtml(movie.title)}" loading="eager">
+                </div>
+            `;
+        })
+        .join('');
+
+    const dotsHtml = featured
+        .map(
+            (movie, idx) => `
+                <button
+                    type="button"
+                    class="hero-mobile-dot ${idx === 0 ? 'is-active' : ''}"
+                    data-idx="${idx}"
+                    aria-label="Chuyển tới ${escapeHtml(movie.title)}"
+                ></button>
+            `
+        )
+        .join('');
+
+    container.innerHTML = `
+        <div class="hero-mobile-bg" id="heroMobileBg"></div>
+        <div class="hero-mobile-bg-fade"></div>
+        <div class="hero-mobile-inner">
+            <div class="hero-mobile-stage" id="heroMobileStage">
+                ${cardsHtml}
+            </div>
+            <div class="hero-mobile-info" id="heroMobileInfo">
+                <h2 class="hero-mobile-title" id="heroMobileTitle"></h2>
+                <div class="hero-mobile-subtitle" id="heroMobileSubtitle"></div>
+                <div class="hero-mobile-actions">
+                    <a href="#" class="hero-mobile-btn-play" id="heroMobilePlayBtn">&#9654; Xem phim</a>
+                    <a href="#" class="hero-mobile-btn-info" id="heroMobileInfoBtn">&#9432; Thông tin</a>
+                </div>
+                <div class="hero-mobile-meta" id="heroMobileMeta"></div>
+                <p class="hero-mobile-desc" id="heroMobileDesc"></p>
+            </div>
+            <div class="hero-mobile-dots" id="heroMobileDots">
+                ${dotsHtml}
+            </div>
+        </div>
+    `;
+
+    const bgEl = container.querySelector('#heroMobileBg');
+    const stageEl = container.querySelector('#heroMobileStage');
+    const titleEl = container.querySelector('#heroMobileTitle');
+    const subtitleEl = container.querySelector('#heroMobileSubtitle');
+    const playBtn = container.querySelector('#heroMobilePlayBtn');
+    const infoBtn = container.querySelector('#heroMobileInfoBtn');
+    const metaEl = container.querySelector('#heroMobileMeta');
+    const descEl = container.querySelector('#heroMobileDesc');
+    const cardEls = Array.from(container.querySelectorAll('.hero-mobile-card'));
+    const dotEls = Array.from(container.querySelectorAll('.hero-mobile-dot'));
+
+    const getCircularOffset = (idx, current) => {
+        let diff = idx - current;
+        if (diff > total / 2) diff -= total;
+        if (diff < -total / 2) diff += total;
+        return diff;
+    };
+
+    const updateView = (nextIdx) => {
+        activeIdx = ((nextIdx % total) + total) % total;
+        const movie = featured[activeIdx];
+        const bgUrl = resolveImg(
+            movie.backdrop_url || movie.poster_url,
+            'https://placehold.co/720x1080/141414/555555?text=Film+Online'
+        );
+        const watchUrl = `watch.html?slug=${encodeURIComponent(movie.slug)}`;
+        const typeLabel = movie.type === 'series' ? 'Phim bộ' : 'Phim lẻ';
+        const typeBadgeClass = movie.type === 'series' ? 'badge-type-series' : 'badge-type-single';
+        const yearText = movie.release_year ? movie.release_year : 'N/A';
+
+        if (bgEl) {
+            bgEl.style.backgroundImage = `url('${bgUrl.replace(/'/g, "\\'")}')`;
+        }
+
+        cardEls.forEach((card, idx) => {
+            const offset = getCircularOffset(idx, activeIdx);
+            card.classList.remove('is-active', 'is-prev', 'is-next', 'is-far-prev', 'is-far-next');
+            if (offset === 0) {
+                card.classList.add('is-active');
+            } else if (offset === -1) {
+                card.classList.add('is-prev');
+            } else if (offset === 1) {
+                card.classList.add('is-next');
+            } else if (offset < -1) {
+                card.classList.add('is-far-prev');
+            } else {
+                card.classList.add('is-far-next');
+            }
+        });
+
+        dotEls.forEach((dot, idx) => {
+            dot.classList.toggle('is-active', idx === activeIdx);
+        });
+
+        if (titleEl) titleEl.textContent = movie.title || '';
+        if (subtitleEl) {
+            const subParts = [movie.category_name, movie.country].filter(Boolean);
+            subtitleEl.textContent = subParts.length > 0 ? subParts.join(' • ') : 'Phim nổi bật';
+        }
+        if (playBtn) playBtn.href = watchUrl;
+        if (infoBtn) infoBtn.href = watchUrl;
+        if (metaEl) {
+            metaEl.innerHTML = `
+                <span class="hero-pill-hd">FHD</span>
+                <span class="hero-pill-glass">${yearText}</span>
+                <span class="hero-pill-glass ${typeBadgeClass}">${typeLabel}</span>
+                <span class="hero-pill-glass">&#128065; ${Number(movie.views || 0).toLocaleString('vi-VN')}</span>
+            `;
+        }
+        if (descEl) {
+            descEl.textContent =
+                movie.description ||
+                'Khám phá bộ phim hấp dẫn với chất lượng hình ảnh sắc nét trên Film Online.';
+        }
+    };
+
+    const restartAutoPlay = () => {
+        if (mobileHeroTimer) clearInterval(mobileHeroTimer);
+        mobileHeroTimer = setInterval(() => {
+            if (window.innerWidth < 768) {
+                updateView(activeIdx + 1);
+            }
+        }, 5500);
+    };
+
+    // Chạm vào card giữa để xem phim; chạm vào card hai bên để trượt ra giữa
+    cardEls.forEach((card) => {
+        card.addEventListener('click', () => {
+            const idx = Number(card.getAttribute('data-idx'));
+            if (idx === activeIdx) {
+                const url = card.getAttribute('data-watch-url');
+                if (url) window.location.href = url;
+            } else if (!Number.isNaN(idx)) {
+                updateView(idx);
+                restartAutoPlay();
+            }
+        });
+    });
+
+    // Bấm dot indicator để chuyển slide
+    dotEls.forEach((dot) => {
+        dot.addEventListener('click', () => {
+            const idx = Number(dot.getAttribute('data-idx'));
+            if (!Number.isNaN(idx)) {
+                updateView(idx);
+                restartAutoPlay();
+            }
+        });
+    });
+
+    // Vuốt ngang bằng ngón tay trên mobile (touch swipe)
+    let touchStartX = 0;
+    let touchStartY = 0;
+    if (stageEl) {
+        stageEl.addEventListener(
+            'touchstart',
+            (e) => {
+                if (!e.touches || e.touches.length === 0) return;
+                touchStartX = e.touches[0].clientX;
+                touchStartY = e.touches[0].clientY;
+            },
+            { passive: true }
+        );
+
+        stageEl.addEventListener(
+            'touchend',
+            (e) => {
+                if (!e.changedTouches || e.changedTouches.length === 0) return;
+                const dx = e.changedTouches[0].clientX - touchStartX;
+                const dy = e.changedTouches[0].clientY - touchStartY;
+                if (Math.abs(dx) > 35 && Math.abs(dx) > Math.abs(dy)) {
+                    updateView(dx < 0 ? activeIdx + 1 : activeIdx - 1);
+                    restartAutoPlay();
+                }
+            },
+            { passive: true }
+        );
+    }
+
+    updateView(0);
+    restartAutoPlay();
 }
 
 function syncUrlQuery() {

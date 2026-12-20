@@ -60,7 +60,9 @@ Tài liệu này ghi nhận toàn bộ các cải tiến kỹ thuật và trải
   * Hỗ trợ điều hướng trực tiếp vào từng tab qua URL hash (`#info`, `#password`, `#favorites`, `#history`) từ menu thả xuống trên Navbar.
   * Xem trước ảnh đại diện (Image Preview) ngay trên trình duyệt trước khi upload và cập nhật Avatar trên Header ngay lập tức không cần tải lại trang.
   * Đồng bộ layout 2 tab **Phim yêu thích (`#favorites`)** và **Lịch sử đã xem (`#history`)** theo chuẩn lưới poster 8 cột tối giản (24 phim/trang), cặp Badge `FHD` + `Phim bộ`/`Phim lẻ`, nút xóa `×` gọn ở góc ảnh và phân trang dạng pill (`‹ Trang [1] / N ›`) thống nhất với trang danh mục.
-* **Tối ưu Responsive đa thiết bị (`style.css`, `auth.js`):** Khắc phục tràn mép thanh thumbnail Hero Slider trên màn hình nhỏ (`375px`), tự động căn lại chiều cao & khoảng đệm Hero Slider tránh bị Navbar che, thêm nền tối kính mờ cho menu hamburger xổ xuống trên điện thoại/tablet, chuyển menu Avatar xổ gọn bên trong panel mobile (`dropdown-menu-lg-end` + `position: static`) không bị khuất mép trái và sắp xếp 4 tab `profile.html` thành **lưới 2×2** đều đẹp.
+* **Tối ưu Responsive đa thiết bị (`index.html`, `home.js`, `style.css`, `auth.js`):**
+  * **Hero Slider Coverflow 3D riêng cho di động (`< 768px`, phong cách Tophim):** Tách riêng `#heroMobileSlider` (`d-block d-md-none`) dùng hiệu ứng Coverflow 3D hiển thị poster dọc `2:3` ở giữa và 2 poster kế cận hai bên trên nền ảnh mờ đồng bộ, hỗ trợ vuốt ngang cảm ứng (touch swipe), chạm thẻ hai bên để trượt, cụm nút pill `▶ Xem phim` + `ⓘ Thông tin` căn giữa và thanh chấm chỉ báo vàng; giữ nguyên 100% Hero Slider `100vh` trên máy tính (`>= 768px`).
+  * **Sửa cuộn ngang thanh phim & điều hướng mobile:** Khắc phục lỗi không vuốt ngang được các vùng phim Quốc gia/Loại phim trên di động (`.shelf-split` đặt `align-items: stretch` và `.shelf-slider-box` rộng `100%`), thêm nền tối kính mờ cho menu hamburger, chuyển menu Avatar xổ gọn bên trong panel mobile (`dropdown-menu-lg-end` + `position: static`) và sắp xếp 4 tab `profile.html` thành **lưới 2×2**.
 
 ---
 

@@ -903,12 +903,16 @@ body.has-hero-slider.navbar-scrolled .navbar-dark-custom {
     position: relative;
     flex: 1 1 auto;
     min-width: 0;
+    width: 100%;
+    max-width: 100%;
 }
 
 .shelf-track {
     display: flex;
     gap: 1rem;
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x pan-y;
     scroll-behavior: smooth;
     padding: 0.25rem 0 0.85rem;
     scrollbar-width: thin;
@@ -1116,7 +1120,13 @@ body.has-hero-slider.navbar-scrolled .navbar-dark-custom {
 @media (max-width: 991.98px) {
     .shelf-split {
         flex-direction: column;
+        align-items: stretch;
         gap: 0.75rem;
+    }
+
+    .shelf-split .shelf-slider-box {
+        width: 100%;
+        flex: 0 0 auto;
     }
 
     .shelf-sidebar {
@@ -1733,4 +1743,265 @@ body.has-hero-slider.navbar-scrolled .navbar-dark-custom {
         background-color: var(--accent-red);
         border-color: var(--accent-red);
     }
+}
+
+/* ============================================================================
+   Mobile Hero Coverflow Slider (< 768px) — Tophim Style (Desktop giữ nguyên)
+   ============================================================================ */
+.hero-mobile-wrap {
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+    background-color: var(--bg-primary);
+}
+
+.hero-mobile-bg {
+    position: absolute;
+    inset: -24px;
+    background-size: cover;
+    background-position: center;
+    filter: blur(22px) brightness(0.45) saturate(1.15);
+    transform: scale(1.12);
+    transition: background-image 0.45s ease;
+    z-index: 0;
+}
+
+.hero-mobile-bg-fade {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(
+        to bottom,
+        rgba(20, 20, 20, 0.55) 0%,
+        rgba(20, 20, 20, 0.25) 28%,
+        rgba(20, 20, 20, 0.78) 72%,
+        var(--bg-primary) 100%
+    );
+}
+
+.hero-mobile-inner {
+    position: relative;
+    z-index: 2;
+    padding: 76px 1rem 1.35rem;
+}
+
+.hero-mobile-stage {
+    position: relative;
+    width: 100%;
+    height: 312px;
+    margin: 0 auto 1.15rem;
+    perspective: 720px;
+    transform-style: preserve-3d;
+    touch-action: pan-y;
+    user-select: none;
+}
+
+.hero-mobile-card {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 198px;
+    height: 296px;
+    border-radius: 16px;
+    overflow: hidden;
+    background-color: var(--bg-secondary);
+    border: 1.5px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 20px 44px rgba(0, 0, 0, 0.78);
+    transform: translate(-50%, -50%) translateZ(-120px) scale(0.7);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 1;
+    cursor: pointer;
+    transition:
+        transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.4s ease,
+        filter 0.4s ease,
+        border-color 0.3s ease,
+        box-shadow 0.3s ease;
+}
+
+/* Lớp phủ tối nhẹ cho các poster nằm ẩn phía sau */
+.hero-mobile-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        to bottom,
+        rgba(10, 12, 18, 0.12) 0%,
+        rgba(10, 12, 18, 0.32) 100%
+    );
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.38s ease;
+}
+
+.hero-mobile-card img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    pointer-events: none;
+}
+
+.hero-mobile-card.is-active {
+    transform: translate(-50%, -50%) translateZ(0) scale(1);
+    opacity: 1;
+    z-index: 5;
+    pointer-events: auto;
+    filter: none;
+    border-color: rgba(255, 255, 255, 0.72);
+    box-shadow: 0 24px 52px rgba(0, 0, 0, 0.9);
+}
+
+.hero-mobile-card.is-prev {
+    transform: translate(calc(-50% - 94px), -50%) translateZ(-65px) scale(0.84) rotateY(28deg);
+    opacity: 0.72;
+    z-index: 3;
+    pointer-events: auto;
+    filter: brightness(0.8);
+    border-color: rgba(255, 255, 255, 0.16);
+    box-shadow: -8px 16px 34px rgba(0, 0, 0, 0.75);
+}
+
+.hero-mobile-card.is-next {
+    transform: translate(calc(-50% + 94px), -50%) translateZ(-65px) scale(0.84) rotateY(-28deg);
+    opacity: 0.72;
+    z-index: 3;
+    pointer-events: auto;
+    filter: brightness(0.8);
+    border-color: rgba(255, 255, 255, 0.16);
+    box-shadow: 8px 16px 34px rgba(0, 0, 0, 0.75);
+}
+
+.hero-mobile-card.is-prev::after,
+.hero-mobile-card.is-next::after {
+    opacity: 1;
+}
+
+.hero-mobile-card.is-far-prev {
+    transform: translate(calc(-50% - 150px), -50%) translateZ(-140px) scale(0.72) rotateY(36deg);
+    opacity: 0;
+    z-index: 1;
+    filter: brightness(0.45) blur(2px);
+}
+
+.hero-mobile-card.is-far-next {
+    transform: translate(calc(-50% + 150px), -50%) translateZ(-140px) scale(0.72) rotateY(-36deg);
+    opacity: 0;
+    z-index: 1;
+    filter: brightness(0.45) blur(2px);
+}
+
+.hero-mobile-info {
+    text-align: center;
+    max-width: 420px;
+    margin: 0 auto;
+}
+
+.hero-mobile-title {
+    font-size: 1.38rem;
+    font-weight: 800;
+    line-height: 1.25;
+    color: #ffffff;
+    margin-bottom: 0.25rem;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.75);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.hero-mobile-subtitle {
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: #fde047;
+    margin-bottom: 0.9rem;
+}
+
+.hero-mobile-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.65rem;
+    margin-bottom: 0.85rem;
+}
+
+.hero-mobile-btn-play,
+.hero-mobile-btn-info {
+    flex: 1 1 0;
+    max-width: 168px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    padding: 0.62rem 1rem;
+    border-radius: 999px;
+    font-size: 0.9rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: transform 0.2s ease, filter 0.2s ease;
+}
+
+.hero-mobile-btn-play {
+    background: linear-gradient(135deg, #fde047, #f59e0b);
+    color: #111111;
+    box-shadow: 0 8px 22px rgba(245, 158, 11, 0.38);
+}
+
+.hero-mobile-btn-play:active {
+    transform: scale(0.97);
+}
+
+.hero-mobile-btn-info {
+    background-color: rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+}
+
+.hero-mobile-btn-info:active {
+    transform: scale(0.97);
+}
+
+.hero-mobile-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    margin-bottom: 0.65rem;
+}
+
+.hero-mobile-desc {
+    font-size: 0.83rem;
+    line-height: 1.5;
+    color: rgba(255, 255, 255, 0.78);
+    margin: 0 auto 0.95rem;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.hero-mobile-dots {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.42rem;
+}
+
+.hero-mobile-dot {
+    width: 7px;
+    height: 7px;
+    padding: 0;
+    border: none;
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.35);
+    cursor: pointer;
+    transition: width 0.28s ease, background-color 0.28s ease;
+}
+
+.hero-mobile-dot.is-active {
+    width: 24px;
+    background-color: #facc15;
 }
