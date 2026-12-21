@@ -381,3 +381,103 @@
         padding: 1rem;
     }
 }
+
+
+/* ============================================================================
+   SCR-01 ADMIN EXTENSIONS — Hero Star, Topic Preview, Chip Picker, Actor Avatar
+   ============================================================================ */
+.btn-hero-star {
+    background: transparent;
+    border: none;
+    font-size: 1.25rem;
+    line-height: 1;
+    color: rgba(255, 255, 255, 0.25);
+    cursor: pointer;
+    padding: 4px;
+    transition: transform 0.16s ease, color 0.16s ease;
+}
+
+.btn-hero-star:hover {
+    transform: scale(1.2);
+    color: #fde047;
+}
+
+.btn-hero-star.is-active {
+    color: #facc15;
+}
+
+.admin-color-swatch {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    border: 2px solid rgba(255, 255, 255, 0.25);
+    cursor: pointer;
+    padding: 0;
+    transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.admin-color-swatch:hover {
+    transform: scale(1.12);
+    border-color: #ffffff;
+}
+
+.admin-topic-preview-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-height: 68px;
+    padding: 0.65rem 0.9rem;
+    border-radius: 10px 28px 10px 28px;
+    color: #ffffff;
+    font-size: 0.85rem;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+}
+
+.admin-chip-picker {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    max-height: 120px;
+    overflow-y: auto;
+    padding: 0.55rem;
+    border-radius: 8px;
+    background-color: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.admin-pick-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.22rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 600;
+    background-color: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #d1d5db;
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.admin-pick-chip.is-selected {
+    background-color: rgba(250, 204, 21, 0.2);
+    border-color: #facc15;
+    color: #fde047;
+}
+
+.admin-actor-avatar {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    object-fit: cover;
+    background-color: #242838;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    color: #facc15;
+    font-size: 0.85rem;
+}

@@ -64,6 +64,9 @@ Tài liệu này là **"bản hợp đồng" giao tiếp chuẩn** giữa **Back
 
 | Nhóm | Method | Endpoint | Quyền | Mô tả ngắn |
 | :--- | :--- | :--- | :--- | :--- |
+| **A. Công khai** | `GET` | `/api/home` | Công khai (Optional Auth) | Tổng hợp toàn bộ dữ liệu Trang chủ `SCR-01` trong 1 request |
+| **A. Công khai** | `GET` | `/api/search/suggest` | Công khai | Gợi ý tìm kiếm trực tiếp (`Live Search >= 2 ký tự`: Phim + Diễn viên) |
+| **A. Công khai** | `GET` | `/api/topics` | Công khai | Lấy danh sách chủ đề phim nổi bật (`Bạn đang quan tâm gì?`) |
 | **A. Công khai** | `GET` | `/api/categories` | Công khai | Lấy danh sách thể loại |
 | **A. Công khai** | `GET` | `/api/countries` | Công khai | Lấy danh sách quốc gia |
 | **A. Công khai** | `GET` | `/api/movies` | Công khai | Lấy danh sách phim (lọc, tìm kiếm, phân trang) |
@@ -83,8 +86,10 @@ Tài liệu này là **"bản hợp đồng" giao tiếp chuẩn** giữa **Back
 | **C. Cá nhân hóa** | `GET` | `/api/user/history` | User | Lấy lịch sử xem kèm tập & tiến độ |
 | **C. Cá nhân hóa** | `POST` | `/api/user/history` | User | Lưu/cập nhật tiến độ xem phim |
 | **C. Cá nhân hóa** | `DELETE` | `/api/user/history/{movie_id}` | User | Xóa 1 phim khỏi lịch sử xem |
-| **D. Admin** | `POST` | `/api/admin/movies` | Admin | Thêm phim mới |
-| **D. Admin** | `PUT` | `/api/admin/movies/{id}` | Admin | Cập nhật thông tin phim |
+| **D. Admin** | `GET` | `/api/admin/movies/{id}` | Admin | Lấy chi tiết 1 phim kèm `topic_ids` và `actor_ids` để sửa |
+| **D. Admin** | `POST` | `/api/admin/movies` | Admin | Thêm phim mới (hỗ trợ đầy đủ trường `SCR-01` + `topic_ids`, `actor_ids`) |
+| **D. Admin** | `PUT` | `/api/admin/movies/{id}` | Admin | Cập nhật thông tin phim & đồng bộ Chủ đề / Diễn viên |
+| **D. Admin** | `PUT` | `/api/admin/movies/{id}/featured` | Admin | Bật/tắt ghim phim lên Hero Slider 1 chạm |
 | **D. Admin** | `DELETE` | `/api/admin/movies/{id}` | Admin | Xóa phim |
 | **D. Admin** | `POST` | `/api/admin/episodes` | Admin | Thêm tập phim mới |
 | **D. Admin** | `PUT` | `/api/admin/episodes/{id}` | Admin | Cập nhật thông tin tập phim |
@@ -100,6 +105,8 @@ Tài liệu này là **"bản hợp đồng" giao tiếp chuẩn** giữa **Back
 | **D. Admin** | `DELETE` | `/api/admin/countries/{id}` | Admin | Xóa quốc gia (chặn nếu đang có phim) |
 | **D. Admin** | `GET` | `/api/admin/comments` | Admin | Lấy danh sách bình luận toàn trang (tìm kiếm, phân trang) |
 | **D. Admin** | `DELETE` | `/api/admin/comments/{id}` | Admin | Xóa bình luận spam / vi phạm |
+| **D. Admin** | `GET/POST/PUT/DELETE` | `/api/admin/topics` | Admin | CRUD Chủ đề hiển thị ở khối `Bạn đang quan tâm gì?` |
+| **D. Admin** | `GET/POST/PUT/DELETE` | `/api/admin/actors` | Admin | CRUD Diễn viên phục vụ Live Search & gắn vào phim |
 
 ---
 

@@ -13,10 +13,22 @@ const adminState = {
         category: '',
         country: '',
         type: '',
+        status: '',
+        language: '',
+        featured: false,
         page: 1,
         limit: 15,
         totalPages: 0,
         totalItems: 0,
+    },
+    topics: {
+        items: [],
+        loaded: false,
+    },
+    actors: {
+        items: [],
+        search: '',
+        loaded: false,
     },
     users: {
         items: [],
@@ -347,7 +359,7 @@ async function loadAdminMovies() {
 
     tbody.innerHTML = `
         <tr>
-            <td colspan="8" class="text-center py-5 text-secondary">
+            <td colspan="9" class="text-center py-5 text-secondary">
                 <div class="spinner-border spinner-border-sm text-danger me-2"></div>
                 Đang tải danh sách phim...
             </td>
@@ -362,6 +374,9 @@ async function loadAdminMovies() {
     if (m.category) params.set('category', m.category);
     if (m.country) params.set('country', m.country);
     if (m.type) params.set('type', m.type);
+    if (m.status) params.set('status', m.status);
+    if (m.language) params.set('language', m.language);
+    if (m.featured) params.set('featured', '1');
 
     try {
         const res = await adminApiRequest(`/movies?${params.toString()}`, 'GET');
@@ -379,7 +394,7 @@ async function loadAdminMovies() {
         if (items.length === 0) {
             tbody.innerHTML = `
                 <tr>
-                    <td colspan="8" class="text-center py-5 text-secondary">
+                    <td colspan="9" class="text-center py-5 text-secondary">
                         Không tìm thấy bộ phim nào phù hợp với bộ lọc hiện tại.
                     </td>
                 </tr>
@@ -387,6 +402,18 @@ async function loadAdminMovies() {
             renderAdminMoviesPagination();
             return;
         }
+
+        const langLabels = {
+            vietsub: 'PĐ.',
+            thuyetminh: 'TM.',
+            longtieng: 'LT.',
+            bilingual: 'Song Ngữ',
+        };
+        const statusLabels = {
+            upcoming: 'Sắp chiếu',
+            ongoing: 'Đang phát',
+            completed: 'Hoàn tất',
+        };
 
         tbody.innerHTML = items
             .map((movie) => {
@@ -396,20 +423,41 @@ async function loadAdminMovies() {
                 const isSeries = movie.type === 'series';
                 const badgeClass = isSeries ? 'badge-type-series' : 'badge-type-single';
                 const typeLabel = isSeries ? 'Phim bộ' : 'Phim lẻ';
+                const isFeat = Number(movie.is_featured || 0) === 1;
+                const langBadge = langLabels[movie.language_type] || 'PĐ.';
+                const statusBadge = statusLabels[movie.status] || 'Hoàn tất';
 
                 return `
                     <tr data-movie-id="${movie.id}">
+                        <td class="text-center">
+                            <button
+                                type="button"
+                                class="btn-hero-star ${isFeat ? 'is-active' : ''}"
+                                data-movie-id="${movie.id}"
+                                data-featured="${isFeat ? '1' : '0'}"
+                                title="${isFeat ? 'Đang ghim trên Hero Slider (bấm để bỏ)' : 'Bấm để ghim lên Hero Slider'}"
+                            >&#9733;</button>
+                        </td>
                         <td>
                             <img src="${poster}" alt="${escapeHtml(movie.title)}" class="admin-movie-thumb" loading="lazy">
                         </td>
                         <td>
                             <div class="fw-semibold text-white">${escapeHtml(movie.title)}</div>
+                            ${
+                                movie.original_title && movie.original_title !== movie.title
+                                    ? `<div class="small text-warning" style="font-size:0.74rem;">${escapeHtml(movie.original_title)}</div>`
+                                    : ''
+                            }
                             <div class="admin-slug-text">${escapeHtml(movie.slug)}</div>
                         </td>
                         <td>${escapeHtml(movie.category_name || '—')}</td>
                         <td>${escapeHtml(movie.country || '—')}</td>
                         <td>
-                            <span class="catalog-pill-green ${badgeClass}">${typeLabel}</span>
+                            <div class="d-flex flex-wrap gap-1">
+                                <span class="catalog-pill-green ${badgeClass}">${typeLabel}</span>
+                                <span class="badge bg-secondary bg-opacity-50" style="font-size:0.68rem;">${langBadge}</span>
+                                <span class="badge ${movie.status === 'upcoming' ? 'text-bg-light' : 'bg-dark border border-secondary border-opacity-50'}" style="font-size:0.68rem;">${statusBadge}</span>
+                            </div>
                         </td>
                         <td>${movie.release_year || '—'}</td>
                         <td>${Number(movie.views || 0).toLocaleString('vi-VN')}</td>
@@ -446,12 +494,28 @@ async function loadAdminMovies() {
             })
             .join('');
 
+        // Bấm ngôi sao ★ để ghim/bỏ ghim Hero Slider 1 chạm
+        tbody.querySelectorAll('.btn-hero-star').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+                const mid = btn.getAttribute('data-movie-id');
+                const nextVal = btn.getAttribute('data-featured') === '1' ? 0 : 1;
+                try {
+                    await adminApiRequest(`/admin/movies/${mid}/featured`, 'PUT', { is_featured: nextVal });
+                    btn.setAttribute('data-featured', String(nextVal));
+                    btn.classList.toggle('is-active', nextVal === 1);
+                    showToast(nextVal === 1 ? 'Đã ghim phim lên Hero Slider!' : 'Đã bỏ ghim phim khỏi Hero Slider');
+                } catch (err) {
+                    showToast(err.message || 'Không thể cập nhật trạng thái Hero', 'error');
+                }
+            });
+        });
+
         bindMovieRowActions();
         renderAdminMoviesPagination();
     } catch (error) {
         tbody.innerHTML = `
             <tr>
-                <td colspan="8" class="text-center py-4 text-danger">
+                <td colspan="9" class="text-center py-4 text-danger">
                     ${escapeHtml(error.message || 'Không thể tải danh sách phim')}
                 </td>
             </tr>
@@ -555,13 +619,65 @@ function hideMovieFormError() {
     document.getElementById('movieFormAlert')?.classList.add('d-none');
 }
 
-function openCreateMovieModal() {
+function renderMovieRelationChips(selectedTopicIds = [], selectedActorIds = []) {
+    const tBox = document.getElementById('movieFormTopicsBox');
+    const aBox = document.getElementById('movieFormActorsBox');
+    const tSet = new Set(selectedTopicIds.map(Number));
+    const aSet = new Set(selectedActorIds.map(Number));
+
+    if (tBox) {
+        if (adminState.topics.items.length === 0) {
+            tBox.innerHTML = '<span class="small text-secondary">Chưa có chủ đề nào</span>';
+        } else {
+            tBox.innerHTML = adminState.topics.items
+                .map((t) => {
+                    const active = tSet.has(Number(t.id));
+                    return `<button type="button" class="admin-pick-chip ${active ? 'is-selected' : ''}" data-pick-topic="${t.id}">${escapeHtml(t.name)}</button>`;
+                })
+                .join('');
+            tBox.querySelectorAll('.admin-pick-chip').forEach((chip) => {
+                chip.addEventListener('click', () => chip.classList.toggle('is-selected'));
+            });
+        }
+    }
+
+    if (aBox) {
+        if (adminState.actors.items.length === 0) {
+            aBox.innerHTML = '<span class="small text-secondary">Chưa có diễn viên nào</span>';
+        } else {
+            aBox.innerHTML = adminState.actors.items
+                .map((a) => {
+                    const active = aSet.has(Number(a.id));
+                    return `<button type="button" class="admin-pick-chip ${active ? 'is-selected' : ''}" data-pick-actor="${a.id}">${escapeHtml(a.name)}</button>`;
+                })
+                .join('');
+            aBox.querySelectorAll('.admin-pick-chip').forEach((chip) => {
+                chip.addEventListener('click', () => chip.classList.toggle('is-selected'));
+            });
+        }
+    }
+}
+
+async function ensureTopicsAndActorsLoaded() {
+    const tasks = [];
+    if (!adminState.topics.loaded) tasks.push(loadAdminTopics());
+    if (!adminState.actors.loaded) tasks.push(loadAdminActors());
+    if (tasks.length > 0) await Promise.all(tasks);
+}
+
+async function openCreateMovieModal() {
     hideMovieFormError();
     document.getElementById('movieForm')?.reset();
     document.getElementById('movieFormId').value = '';
     document.getElementById('movieFormModalLabel').textContent = 'Thêm phim mới';
     document.getElementById('btnSaveMovie').textContent = 'Thêm phim';
     document.getElementById('movieFormYear').value = String(new Date().getFullYear());
+    document.getElementById('movieFormOriginalTitle').value = '';
+    document.getElementById('movieFormStatus').value = 'completed';
+    document.getElementById('movieFormLanguage').value = 'vietsub';
+    document.getElementById('movieFormImdb').value = '';
+    document.getElementById('movieFormTmdb').value = '';
+    document.getElementById('movieFormFeatured').checked = false;
     categorySearchableSelect?.setValue('');
     countrySearchableSelect?.setValue('Mỹ');
     categorySearchableSelect?.close();
@@ -569,17 +685,35 @@ function openCreateMovieModal() {
     updateImagePreview('moviePosterPreviewBox', '');
     updateImagePreview('movieBackdropPreviewBox', '');
 
+    await ensureTopicsAndActorsLoaded();
+    renderMovieRelationChips([], []);
+
     if (!movieFormModalInstance && window.bootstrap) {
         movieFormModalInstance = new bootstrap.Modal(document.getElementById('movieFormModal'));
     }
     movieFormModalInstance?.show();
 }
 
-function openEditMovieModal(movieId) {
-    const movie = adminState.movies.items.find((m) => Number(m.id) === Number(movieId));
+async function openEditMovieModal(movieId) {
+    let movie = adminState.movies.items.find((m) => Number(m.id) === Number(movieId));
     if (!movie) {
         showToast('Không tìm thấy dữ liệu phim để chỉnh sửa', 'error');
         return;
+    }
+
+    await ensureTopicsAndActorsLoaded();
+
+    let topicIds = [];
+    let actorIds = [];
+    try {
+        const detailRes = await adminApiRequest(`/admin/movies/${movieId}`, 'GET');
+        if (detailRes.data) {
+            movie = { ...movie, ...detailRes.data };
+            topicIds = Array.isArray(detailRes.data.topic_ids) ? detailRes.data.topic_ids : [];
+            actorIds = Array.isArray(detailRes.data.actor_ids) ? detailRes.data.actor_ids : [];
+        }
+    } catch {
+        // Fallback dùng dữ liệu từ bảng
     }
 
     hideMovieFormError();
@@ -588,6 +722,7 @@ function openEditMovieModal(movieId) {
     document.getElementById('btnSaveMovie').textContent = 'Lưu thay đổi';
 
     document.getElementById('movieFormTitle').value = movie.title || '';
+    document.getElementById('movieFormOriginalTitle').value = movie.original_title || '';
     document.getElementById('movieFormSlug').value = movie.slug || '';
     categorySearchableSelect?.setValue(movie.category_id ? String(movie.category_id) : '');
     countrySearchableSelect?.setValue(movie.country || '');
@@ -595,12 +730,18 @@ function openEditMovieModal(movieId) {
     countrySearchableSelect?.close();
     document.getElementById('movieFormType').value = movie.type || 'single';
     document.getElementById('movieFormYear').value = movie.release_year || '';
+    document.getElementById('movieFormStatus').value = movie.status || 'completed';
+    document.getElementById('movieFormLanguage').value = movie.language_type || 'vietsub';
+    document.getElementById('movieFormImdb').value = movie.imdb_rating != null ? String(movie.imdb_rating) : '';
+    document.getElementById('movieFormTmdb').value = movie.tmdb_rating != null ? String(movie.tmdb_rating) : '';
+    document.getElementById('movieFormFeatured').checked = Number(movie.is_featured || 0) === 1;
     document.getElementById('movieFormPoster').value = movie.poster_url || '';
     document.getElementById('movieFormBackdrop').value = movie.backdrop_url || '';
     document.getElementById('movieFormDescription').value = movie.description || '';
 
     updateImagePreview('moviePosterPreviewBox', movie.poster_url);
     updateImagePreview('movieBackdropPreviewBox', movie.backdrop_url);
+    renderMovieRelationChips(topicIds, actorIds);
 
     if (!movieFormModalInstance && window.bootstrap) {
         movieFormModalInstance = new bootstrap.Modal(document.getElementById('movieFormModal'));
@@ -614,14 +755,27 @@ async function handleMovieFormSubmit(e) {
 
     const id = document.getElementById('movieFormId').value.trim();
     const title = document.getElementById('movieFormTitle').value.trim();
+    const originalTitle = document.getElementById('movieFormOriginalTitle').value.trim();
     const slug = document.getElementById('movieFormSlug').value.trim();
     const categoryId = Number(document.getElementById('movieFormCategory').value);
     const country = document.getElementById('movieFormCountry').value.trim();
     const type = document.getElementById('movieFormType').value;
+    const status = document.getElementById('movieFormStatus').value;
+    const languageType = document.getElementById('movieFormLanguage').value;
     const yearRaw = document.getElementById('movieFormYear').value.trim();
+    const imdbRaw = document.getElementById('movieFormImdb').value.trim();
+    const tmdbRaw = document.getElementById('movieFormTmdb').value.trim();
+    const isFeatured = document.getElementById('movieFormFeatured').checked ? 1 : 0;
     const posterUrl = document.getElementById('movieFormPoster').value.trim();
     const backdropUrl = document.getElementById('movieFormBackdrop').value.trim();
     const description = document.getElementById('movieFormDescription').value.trim();
+
+    const topicIds = Array.from(document.querySelectorAll('#movieFormTopicsBox .admin-pick-chip.is-selected'))
+        .map((el) => Number(el.getAttribute('data-pick-topic')))
+        .filter((n) => n > 0);
+    const actorIds = Array.from(document.querySelectorAll('#movieFormActorsBox .admin-pick-chip.is-selected'))
+        .map((el) => Number(el.getAttribute('data-pick-actor')))
+        .filter((n) => n > 0);
 
     if (!title || !categoryId || !country) {
         showMovieFormError('Vui lòng nhập Tên phim, chọn Thể loại và Quốc gia.');
@@ -631,12 +785,20 @@ async function handleMovieFormSubmit(e) {
     const payload = {
         category_id: categoryId,
         title,
+        original_title: originalTitle || null,
         description: description || null,
         poster_url: posterUrl || null,
         backdrop_url: backdropUrl || null,
         country: country || 'Mỹ',
         release_year: yearRaw ? Number(yearRaw) : null,
         type,
+        status,
+        language_type: languageType,
+        imdb_rating: imdbRaw !== '' ? Number(imdbRaw) : null,
+        tmdb_rating: tmdbRaw !== '' ? Number(tmdbRaw) : null,
+        is_featured: isFeatured,
+        topic_ids: topicIds,
+        actor_ids: actorIds,
     };
 
     if (slug) {
@@ -1677,6 +1839,8 @@ function switchAdminSection(sectionName) {
     const titleMap = {
         movies: 'Quản lý phim',
         taxonomies: 'Thể loại & Quốc gia',
+        topics: 'Quản lý Chủ đề',
+        actors: 'Quản lý Diễn viên',
         users: 'Quản lý người dùng',
         comments: 'Kiểm duyệt bình luận',
     };
@@ -1699,6 +1863,12 @@ function switchAdminSection(sectionName) {
     }
     if (sectionName === 'taxonomies' && !adminState.taxonomies.loaded) {
         loadAdminTaxonomies();
+    }
+    if (sectionName === 'topics' && !adminState.topics.loaded) {
+        loadAdminTopics();
+    }
+    if (sectionName === 'actors' && !adminState.actors.loaded) {
+        loadAdminActors();
     }
     if (sectionName === 'comments' && !adminState.comments.loaded) {
         loadAdminComments();
@@ -1830,23 +2000,370 @@ function bindAdminEvents() {
         loadAdminMovies();
     });
 
+    document.getElementById('adminFilterStatus')?.addEventListener('change', (e) => {
+        adminState.movies.status = e.target.value || '';
+        adminState.movies.page = 1;
+        loadAdminMovies();
+    });
+
+    document.getElementById('adminFilterLanguage')?.addEventListener('change', (e) => {
+        adminState.movies.language = e.target.value || '';
+        adminState.movies.page = 1;
+        loadAdminMovies();
+    });
+
+    const btnFilterFeatured = document.getElementById('btnAdminFilterFeatured');
+    btnFilterFeatured?.addEventListener('click', () => {
+        adminState.movies.featured = !adminState.movies.featured;
+        btnFilterFeatured.classList.toggle('btn-warning', adminState.movies.featured);
+        btnFilterFeatured.classList.toggle('text-dark', adminState.movies.featured);
+        btnFilterFeatured.classList.toggle('btn-dark-subtle', !adminState.movies.featured);
+        adminState.movies.page = 1;
+        loadAdminMovies();
+    });
+
     // Đặt lại bộ lọc
     document.getElementById('btnAdminResetFilters')?.addEventListener('click', () => {
         adminState.movies.search = '';
         adminState.movies.category = '';
         adminState.movies.country = '';
         adminState.movies.type = '';
+        adminState.movies.status = '';
+        adminState.movies.language = '';
+        adminState.movies.featured = false;
         adminState.movies.page = 1;
 
         if (searchInput) searchInput.value = '';
-        const catSel = document.getElementById('adminFilterCategory');
-        const countrySel = document.getElementById('adminFilterCountry');
-        const typeSel = document.getElementById('adminFilterType');
-        if (catSel) catSel.value = '';
-        if (countrySel) countrySel.value = '';
-        if (typeSel) typeSel.value = '';
+        ['adminFilterCategory', 'adminFilterCountry', 'adminFilterType', 'adminFilterStatus', 'adminFilterLanguage'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) el.value = '';
+        });
+        if (btnFilterFeatured) {
+            btnFilterFeatured.classList.remove('btn-warning', 'text-dark');
+            btnFilterFeatured.classList.add('btn-dark-subtle');
+        }
 
         loadAdminMovies();
+    });
+
+    // Sự kiện Quản lý Chủ đề (ADM-02)
+    bindTopicEvents();
+
+    // Sự kiện Quản lý Diễn viên (ADM-03)
+    bindActorEvents();
+}
+
+// ============================================================================
+// ADM-02: QUẢN LÝ CHỦ ĐỀ (CRUD TOPICS)
+// ============================================================================
+
+function updateTopicLivePreview() {
+    const name = document.getElementById('topicFormName')?.value.trim() || 'Tên chủ đề';
+    const grad = document.getElementById('topicFormGradient')?.value.trim() || 'linear-gradient(150deg, #b9366f 0%, #9b275a 100%)';
+    const box = document.getElementById('topicCardLivePreview');
+    const titleEl = document.getElementById('topicPreviewTitle');
+    if (box) box.style.background = grad;
+    if (titleEl) titleEl.textContent = name;
+}
+
+function resetTopicForm() {
+    document.getElementById('topicForm')?.reset();
+    document.getElementById('topicFormId').value = '';
+    document.getElementById('topicFormSort').value = String(adminState.topics.items.length + 1);
+    document.getElementById('topicFormActive').checked = true;
+    document.getElementById('topicFormGradient').value = 'linear-gradient(150deg, #b9366f 0%, #9b275a 100%)';
+    document.getElementById('topicFormHeading').textContent = '+ Thêm chủ đề mới';
+    document.getElementById('btnSaveTopic').textContent = 'Lưu chủ đề';
+    document.getElementById('btnCancelEditTopic')?.classList.add('d-none');
+    document.getElementById('topicFormAlert')?.classList.add('d-none');
+    updateTopicLivePreview();
+}
+
+async function loadAdminTopics() {
+    const tbody = document.getElementById('adminTopicsTableBody');
+    try {
+        const res = await adminApiRequest('/admin/topics', 'GET');
+        const items = Array.isArray(res.data) ? res.data : [];
+        adminState.topics.items = items;
+        adminState.topics.loaded = true;
+
+        if (!tbody) return;
+        if (items.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-secondary">Chưa có chủ đề nào.</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = items
+            .map(
+                (t) => `
+                    <tr>
+                        <td class="fw-bold text-warning">#${t.sort_order}</td>
+                        <td>
+                            <div class="admin-topic-preview-card" style="background:${escapeHtml(t.bg_gradient)};min-height:52px;padding:0.45rem 0.75rem;">
+                                <div class="fw-bold small">${escapeHtml(t.name)}</div>
+                            </div>
+                        </td>
+                        <td><span class="admin-slug-text">${escapeHtml(t.slug)}</span></td>
+                        <td><span class="badge bg-secondary bg-opacity-50">${t.movie_count} phim</span></td>
+                        <td>
+                            <span class="badge ${t.is_active ? 'bg-success' : 'bg-secondary'}">
+                                ${t.is_active ? 'Đang bật' : 'Đang ẩn'}
+                            </span>
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <button type="button" class="btn btn-sm btn-outline-warning me-1 btn-edit-topic" data-id="${t.id}">✏️ Sửa</button>
+                            <button type="button" class="btn btn-sm btn-outline-danger btn-delete-topic" data-id="${t.id}" data-name="${escapeHtml(t.name)}">🗑️</button>
+                        </td>
+                    </tr>
+                `
+            )
+            .join('');
+
+        tbody.querySelectorAll('.btn-edit-topic').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const t = adminState.topics.items.find((x) => Number(x.id) === Number(btn.getAttribute('data-id')));
+                if (!t) return;
+                document.getElementById('topicFormId').value = String(t.id);
+                document.getElementById('topicFormName').value = t.name;
+                document.getElementById('topicFormSlug').value = t.slug;
+                document.getElementById('topicFormSort').value = String(t.sort_order);
+                document.getElementById('topicFormActive').checked = Number(t.is_active) === 1;
+                document.getElementById('topicFormGradient').value = t.bg_gradient;
+                document.getElementById('topicFormHeading').textContent = `Chỉnh sửa chủ đề: ${t.name}`;
+                document.getElementById('btnSaveTopic').textContent = 'Cập nhật';
+                document.getElementById('btnCancelEditTopic')?.classList.remove('d-none');
+                updateTopicLivePreview();
+                document.getElementById('topicFormName')?.focus();
+            });
+        });
+
+        tbody.querySelectorAll('.btn-delete-topic').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+                const id = btn.getAttribute('data-id');
+                const name = btn.getAttribute('data-name');
+                if (!confirm(`Xóa chủ đề "${name}"?`)) return;
+                try {
+                    await adminApiRequest(`/admin/topics/${id}`, 'DELETE');
+                    showToast('Đã xóa chủ đề thành công');
+                    loadAdminTopics();
+                } catch (err) {
+                    showToast(err.message || 'Không thể xóa chủ đề', 'error');
+                }
+            });
+        });
+    } catch (err) {
+        if (tbody) {
+            tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-danger">${escapeHtml(err.message)}</td></tr>`;
+        }
+    }
+}
+
+function bindTopicEvents() {
+    document.getElementById('topicFormName')?.addEventListener('input', updateTopicLivePreview);
+    document.getElementById('topicFormGradient')?.addEventListener('input', updateTopicLivePreview);
+    document.getElementById('btnCancelEditTopic')?.addEventListener('click', resetTopicForm);
+
+    document.querySelectorAll('#topicColorPresets .admin-color-swatch').forEach((swatch) => {
+        swatch.addEventListener('click', () => {
+            const grad = swatch.getAttribute('data-gradient');
+            if (grad) {
+                document.getElementById('topicFormGradient').value = grad;
+                updateTopicLivePreview();
+            }
+        });
+    });
+
+    document.getElementById('topicForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const alertEl = document.getElementById('topicFormAlert');
+        alertEl?.classList.add('d-none');
+
+        const id = document.getElementById('topicFormId').value.trim();
+        const name = document.getElementById('topicFormName').value.trim();
+        const slug = document.getElementById('topicFormSlug').value.trim();
+        const sortOrder = Number(document.getElementById('topicFormSort').value || 0);
+        const isActive = document.getElementById('topicFormActive').checked ? 1 : 0;
+        const bgGradient = document.getElementById('topicFormGradient').value.trim();
+
+        if (!name) {
+            if (alertEl) {
+                alertEl.textContent = 'Vui lòng nhập tên chủ đề.';
+                alertEl.classList.remove('d-none');
+            }
+            return;
+        }
+
+        const payload = { name, sort_order: sortOrder, is_active: isActive, bg_gradient: bgGradient };
+        if (slug) payload.slug = slug;
+
+        try {
+            if (id) {
+                await adminApiRequest(`/admin/topics/${id}`, 'PUT', payload);
+                showToast('Cập nhật chủ đề thành công!');
+            } else {
+                await adminApiRequest('/admin/topics', 'POST', payload);
+                showToast('Thêm chủ đề mới thành công!');
+            }
+            resetTopicForm();
+            loadAdminTopics();
+        } catch (err) {
+            if (alertEl) {
+                alertEl.textContent = err.message || 'Không thể lưu chủ đề';
+                alertEl.classList.remove('d-none');
+            }
+        }
+    });
+}
+
+// ============================================================================
+// ADM-03: QUẢN LÝ DIỄN VIÊN (CRUD ACTORS)
+// ============================================================================
+
+let adminActorSearchTimer = null;
+
+function resetActorForm() {
+    document.getElementById('actorForm')?.reset();
+    document.getElementById('actorFormId').value = '';
+    document.getElementById('actorFormHeading').textContent = '+ Thêm diễn viên mới';
+    document.getElementById('btnSaveActor').textContent = 'Lưu diễn viên';
+    document.getElementById('btnCancelEditActor')?.classList.add('d-none');
+    document.getElementById('actorFormAlert')?.classList.add('d-none');
+}
+
+async function loadAdminActors() {
+    const tbody = document.getElementById('adminActorsTableBody');
+    const countText = document.getElementById('adminActorsCountText');
+    const params = new URLSearchParams({ limit: '100' });
+    if (adminState.actors.search) params.set('search', adminState.actors.search);
+
+    try {
+        const res = await adminApiRequest(`/admin/actors?${params.toString()}`, 'GET');
+        const items = Array.isArray(res.data?.items) ? res.data.items : [];
+        const total = res.data?.pagination?.total_items ?? items.length;
+        adminState.actors.items = items;
+        adminState.actors.loaded = true;
+
+        if (countText) {
+            countText.textContent = `Tổng cộng ${Number(total).toLocaleString('vi-VN')} diễn viên`;
+        }
+        if (!tbody) return;
+        if (items.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-secondary">Không tìm thấy diễn viên nào.</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = items
+            .map((a) => {
+                const initial = escapeHtml((a.name || 'A').charAt(0).toUpperCase());
+                const avatarHtml = a.avatar_url
+                    ? `<img src="${escapeHtml(a.avatar_url)}" alt="${escapeHtml(a.name)}" class="admin-actor-avatar">`
+                    : `<span class="admin-actor-avatar">${initial}</span>`;
+                return `
+                    <tr>
+                        <td>${avatarHtml}</td>
+                        <td class="fw-semibold text-white">${escapeHtml(a.name)}</td>
+                        <td><span class="admin-slug-text">${escapeHtml(a.slug)}</span></td>
+                        <td><span class="badge bg-secondary bg-opacity-50">${a.movie_count} phim</span></td>
+                        <td class="text-end text-nowrap">
+                            <button type="button" class="btn btn-sm btn-outline-warning me-1 btn-edit-actor" data-id="${a.id}">✏️ Sửa</button>
+                            <button type="button" class="btn btn-sm btn-outline-danger btn-delete-actor" data-id="${a.id}" data-name="${escapeHtml(a.name)}">🗑️</button>
+                        </td>
+                    </tr>
+                `;
+            })
+            .join('');
+
+        tbody.querySelectorAll('.btn-edit-actor').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const a = adminState.actors.items.find((x) => Number(x.id) === Number(btn.getAttribute('data-id')));
+                if (!a) return;
+                document.getElementById('actorFormId').value = String(a.id);
+                document.getElementById('actorFormName').value = a.name;
+                document.getElementById('actorFormSlug').value = a.slug;
+                document.getElementById('actorFormAvatar').value = a.avatar_url || '';
+                document.getElementById('actorFormHeading').textContent = `Chỉnh sửa diễn viên: ${a.name}`;
+                document.getElementById('btnSaveActor').textContent = 'Cập nhật';
+                document.getElementById('btnCancelEditActor')?.classList.remove('d-none');
+                document.getElementById('actorFormName')?.focus();
+            });
+        });
+
+        tbody.querySelectorAll('.btn-delete-actor').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+                const id = btn.getAttribute('data-id');
+                const name = btn.getAttribute('data-name');
+                if (!confirm(`Xóa diễn viên "${name}"?`)) return;
+                try {
+                    await adminApiRequest(`/admin/actors/${id}`, 'DELETE');
+                    showToast('Đã xóa diễn viên thành công');
+                    loadAdminActors();
+                } catch (err) {
+                    showToast(err.message || 'Không thể xóa diễn viên', 'error');
+                }
+            });
+        });
+    } catch (err) {
+        if (tbody) {
+            tbody.innerHTML = `<tr><td colspan="5" class="text-center py-4 text-danger">${escapeHtml(err.message)}</td></tr>`;
+        }
+    }
+}
+
+function bindActorEvents() {
+    document.getElementById('btnCancelEditActor')?.addEventListener('click', resetActorForm);
+
+    const searchInput = document.getElementById('adminActorSearch');
+    searchInput?.addEventListener('input', () => {
+        clearTimeout(adminActorSearchTimer);
+        adminActorSearchTimer = setTimeout(() => {
+            adminState.actors.search = searchInput.value.trim();
+            loadAdminActors();
+        }, 350);
+    });
+
+    document.getElementById('btnAdminResetActorSearch')?.addEventListener('click', () => {
+        adminState.actors.search = '';
+        if (searchInput) searchInput.value = '';
+        loadAdminActors();
+    });
+
+    document.getElementById('actorForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const alertEl = document.getElementById('actorFormAlert');
+        alertEl?.classList.add('d-none');
+
+        const id = document.getElementById('actorFormId').value.trim();
+        const name = document.getElementById('actorFormName').value.trim();
+        const slug = document.getElementById('actorFormSlug').value.trim();
+        const avatarUrl = document.getElementById('actorFormAvatar').value.trim();
+
+        if (!name) {
+            if (alertEl) {
+                alertEl.textContent = 'Vui lòng nhập tên diễn viên.';
+                alertEl.classList.remove('d-none');
+            }
+            return;
+        }
+
+        const payload = { name, avatar_url: avatarUrl || null };
+        if (slug) payload.slug = slug;
+
+        try {
+            if (id) {
+                await adminApiRequest(`/admin/actors/${id}`, 'PUT', payload);
+                showToast('Cập nhật diễn viên thành công!');
+            } else {
+                await adminApiRequest('/admin/actors', 'POST', payload);
+                showToast('Thêm diễn viên thành công!');
+            }
+            resetActorForm();
+            loadAdminActors();
+        } catch (err) {
+            if (alertEl) {
+                alertEl.textContent = err.message || 'Không thể lưu diễn viên';
+                alertEl.classList.remove('d-none');
+            }
+        }
     });
 }
 

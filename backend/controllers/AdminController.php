@@ -104,12 +104,13 @@ class AdminController
      * @param array<string, mixed> $row
      * @return array<string, mixed>
      */
-    private static function formatMovie(array $row): array
+    private static function formatMovie(array $row, ?array $topicIds = null, ?array $actorIds = null): array
     {
-        return [
+        $data = [
             'id' => (int) $row['id'],
             'category_id' => (int) $row['category_id'],
             'title' => $row['title'],
+            'original_title' => $row['original_title'] ?? null,
             'slug' => $row['slug'],
             'description' => $row['description'],
             'poster_url' => $row['poster_url'],
@@ -117,9 +118,122 @@ class AdminController
             'country' => $row['country'] ?? null,
             'release_year' => $row['release_year'] !== null ? (int) $row['release_year'] : null,
             'type' => $row['type'],
+            'status' => $row['status'] ?? 'completed',
+            'language_type' => $row['language_type'] ?? 'vietsub',
+            'imdb_rating' => isset($row['imdb_rating']) && $row['imdb_rating'] !== null ? (float) $row['imdb_rating'] : null,
+            'tmdb_rating' => isset($row['tmdb_rating']) && $row['tmdb_rating'] !== null ? (float) $row['tmdb_rating'] : null,
+            'is_featured' => isset($row['is_featured']) ? (int) $row['is_featured'] : 0,
             'views' => (int) $row['views'],
             'created_at' => $row['created_at'],
         ];
+        if ($topicIds !== null) {
+            $data['topic_ids'] = $topicIds;
+        }
+        if ($actorIds !== null) {
+            $data['actor_ids'] = $actorIds;
+        }
+        return $data;
+    }
+
+    private static function parseOptionalRating(mixed $raw, string $label): ?float
+    {
+        if ($raw === null || $raw === '') {
+            return null;
+        }
+        if (!is_numeric($raw)) {
+            Response::error("Điểm {$label} không hợp lệ (0.0 – 10.0)", 400);
+        }
+        $val = round((float) $raw, 1);
+        if ($val < 0.0 || $val > 10.0) {
+            Response::error("Điểm {$label} phải nằm trong khoảng 0.0 – 10.0", 400);
+        }
+        return $val;
+    }
+
+    /**
+     * Đồng bộ danh sách topic_ids và actor_ids của 1 phim
+     *
+     * @param array<int, mixed>|null $topicIds
+     * @param array<int, mixed>|null $actorIds
+     */
+    private static function syncMovieRelations(PDO $pdo, int $movieId, ?array $topicIds, ?array $actorIds): void
+    {
+        if ($topicIds !== null) {
+            $delT = $pdo->prepare('DELETE FROM movie_topics WHERE movie_id = :mid');
+            $delT->execute([':mid' => $movieId]);
+            $insT = $pdo->prepare('INSERT IGNORE INTO movie_topics (movie_id, topic_id) VALUES (:mid, :tid)');
+            foreach ($topicIds as $tidRaw) {
+                $tid = (int) $tidRaw;
+                if ($tid > 0) {
+                    $insT->execute([':mid' => $movieId, ':tid' => $tid]);
+                }
+            }
+        }
+        if ($actorIds !== null) {
+            $delA = $pdo->prepare('DELETE FROM movie_actors WHERE movie_id = :mid');
+            $delA->execute([':mid' => $movieId]);
+            $insA = $pdo->prepare('INSERT IGNORE INTO movie_actors (movie_id, actor_id) VALUES (:mid, :aid)');
+            foreach ($actorIds as $aidRaw) {
+                $aid = (int) $aidRaw;
+                if ($aid > 0) {
+                    $insA->execute([':mid' => $movieId, ':aid' => $aid]);
+                }
+            }
+        }
+    }
+
+    /**
+     * GET /api/admin/movies/{id}
+     * Trả về thông tin đầy đủ 1 phim kèm topic_ids & actor_ids để mở Modal sửa
+     */
+    public static function getMovieDetail(string $idParam): void
+    {
+        AuthMiddleware::requireAdmin();
+        if (!ctype_digit($idParam) || (int) $idParam <= 0) {
+            Response::error('ID phim không hợp lệ', 400);
+        }
+        $movieId = (int) $idParam;
+        $pdo = Database::getConnection();
+        $stmt = $pdo->prepare('SELECT * FROM movies WHERE id = :id LIMIT 1');
+        $stmt->execute([':id' => $movieId]);
+        $movie = $stmt->fetch();
+        if (!$movie) {
+            Response::error('Không tìm thấy phim', 404);
+        }
+
+        $tStmt = $pdo->prepare('SELECT topic_id FROM movie_topics WHERE movie_id = :mid');
+        $tStmt->execute([':mid' => $movieId]);
+        $topicIds = array_map('intval', $tStmt->fetchAll(PDO::FETCH_COLUMN));
+
+        $aStmt = $pdo->prepare('SELECT actor_id FROM movie_actors WHERE movie_id = :mid');
+        $aStmt->execute([':mid' => $movieId]);
+        $actorIds = array_map('intval', $aStmt->fetchAll(PDO::FETCH_COLUMN));
+
+        Response::success('Lấy chi tiết phim thành công', self::formatMovie($movie, $topicIds, $actorIds));
+    }
+
+    /**
+     * PUT /api/admin/movies/{id}/featured
+     * Bật/tắt ghim phim lên Hero Slider 1 chạm
+     */
+    public static function toggleMovieFeatured(string $idParam): void
+    {
+        AuthMiddleware::requireAdmin();
+        if (!ctype_digit($idParam) || (int) $idParam <= 0) {
+            Response::error('ID phim không hợp lệ', 400);
+        }
+        $movieId = (int) $idParam;
+        $body = self::getJsonBody();
+        $isFeatured = !empty($body['is_featured']) ? 1 : 0;
+
+        $pdo = Database::getConnection();
+        $stmt = $pdo->prepare('UPDATE movies SET is_featured = :feat WHERE id = :id');
+        $stmt->execute([':feat' => $isFeatured, ':id' => $movieId]);
+
+        Response::success(
+            $isFeatured === 1 ? 'Đã ghim phim lên Hero Slider' : 'Đã bỏ ghim phim khỏi Hero Slider',
+            ['id' => $movieId, 'is_featured' => $isFeatured]
+        );
     }
 
     /**
@@ -155,6 +269,9 @@ class AdminController
         $body = self::getJsonBody();
         $categoryId = isset($body['category_id']) ? filter_var($body['category_id'], FILTER_VALIDATE_INT) : false;
         $title = trim((string) ($body['title'] ?? ''));
+        $originalTitle = isset($body['original_title']) && trim((string) $body['original_title']) !== ''
+            ? trim((string) $body['original_title'])
+            : null;
         $slugInput = trim((string) ($body['slug'] ?? ''));
         $description = isset($body['description']) ? trim((string) $body['description']) : null;
         $posterUrl = self::normalizeImageUrl(isset($body['poster_url']) ? (string) $body['poster_url'] : null, 1000);
@@ -164,6 +281,20 @@ class AdminController
             : 'Mỹ';
         $releaseYearRaw = $body['release_year'] ?? null;
         $type = trim((string) ($body['type'] ?? 'single'));
+        $status = trim((string) ($body['status'] ?? 'completed'));
+        $languageType = trim((string) ($body['language_type'] ?? 'vietsub'));
+        $imdbRating = self::parseOptionalRating($body['imdb_rating'] ?? null, 'IMDb');
+        $tmdbRating = self::parseOptionalRating($body['tmdb_rating'] ?? null, 'TMDb');
+        $isFeatured = !empty($body['is_featured']) ? 1 : 0;
+        $topicIds = isset($body['topic_ids']) && is_array($body['topic_ids']) ? $body['topic_ids'] : [];
+        $actorIds = isset($body['actor_ids']) && is_array($body['actor_ids']) ? $body['actor_ids'] : [];
+
+        if (!in_array($status, ['upcoming', 'ongoing', 'completed'], true)) {
+            $status = 'completed';
+        }
+        if (!in_array($languageType, ['vietsub', 'thuyetminh', 'longtieng', 'bilingual'], true)) {
+            $languageType = 'vietsub';
+        }
 
         if ($categoryId === false || $categoryId <= 0 || $title === '') {
             Response::error('Vui lòng nhập đầy đủ category_id và title của phim', 400);
@@ -201,28 +332,43 @@ class AdminController
             Response::error('Slug phim đã tồn tại, vui lòng chọn slug khác', 409);
         }
 
-        $insertStmt = $pdo->prepare(
-            'INSERT INTO movies (category_id, title, slug, description, poster_url, backdrop_url, country, release_year, type)
-             VALUES (:category_id, :title, :slug, :description, :poster_url, :backdrop_url, :country, :release_year, :type)'
-        );
-        $insertStmt->execute([
-            ':category_id' => $categoryId,
-            ':title' => $title,
-            ':slug' => $slug,
-            ':description' => $description !== '' ? $description : null,
-            ':poster_url' => $posterUrl !== '' ? $posterUrl : null,
-            ':backdrop_url' => $backdropUrl !== '' ? $backdropUrl : null,
-            ':country' => $country,
-            ':release_year' => $releaseYear,
-            ':type' => $type,
-        ]);
+        $pdo->beginTransaction();
+        try {
+            $insertStmt = $pdo->prepare(
+                'INSERT INTO movies (category_id, title, original_title, slug, description, poster_url, backdrop_url, country, release_year, type, status, language_type, imdb_rating, tmdb_rating, is_featured)
+                 VALUES (:category_id, :title, :original_title, :slug, :description, :poster_url, :backdrop_url, :country, :release_year, :type, :status, :language_type, :imdb_rating, :tmdb_rating, :is_featured)'
+            );
+            $insertStmt->execute([
+                ':category_id' => $categoryId,
+                ':title' => $title,
+                ':original_title' => $originalTitle,
+                ':slug' => $slug,
+                ':description' => $description !== '' ? $description : null,
+                ':poster_url' => $posterUrl !== '' ? $posterUrl : null,
+                ':backdrop_url' => $backdropUrl !== '' ? $backdropUrl : null,
+                ':country' => $country,
+                ':release_year' => $releaseYear,
+                ':type' => $type,
+                ':status' => $status,
+                ':language_type' => $languageType,
+                ':imdb_rating' => $imdbRating,
+                ':tmdb_rating' => $tmdbRating,
+                ':is_featured' => $isFeatured,
+            ]);
 
-        $newId = (int) $pdo->lastInsertId();
+            $newId = (int) $pdo->lastInsertId();
+            self::syncMovieRelations($pdo, $newId, $topicIds, $actorIds);
+            $pdo->commit();
+        } catch (Throwable $e) {
+            $pdo->rollBack();
+            throw $e;
+        }
+
         $fetchStmt = $pdo->prepare('SELECT * FROM movies WHERE id = :id LIMIT 1');
         $fetchStmt->execute([':id' => $newId]);
         $movie = $fetchStmt->fetch();
 
-        Response::success('Thêm phim mới thành công', self::formatMovie($movie), 201);
+        Response::success('Thêm phim mới thành công', self::formatMovie($movie, array_map('intval', $topicIds), array_map('intval', $actorIds)), 201);
     }
 
     /**
@@ -257,6 +403,10 @@ class AdminController
             ? trim((string) $body['title'])
             : (string) $existing['title'];
 
+        $originalTitle = array_key_exists('original_title', $body)
+            ? (trim((string) $body['original_title']) !== '' ? trim((string) $body['original_title']) : null)
+            : ($existing['original_title'] ?? null);
+
         $slug = array_key_exists('slug', $body)
             ? self::slugify((string) $body['slug'])
             : (string) $existing['slug'];
@@ -280,6 +430,35 @@ class AdminController
         $type = array_key_exists('type', $body)
             ? trim((string) $body['type'])
             : (string) $existing['type'];
+
+        $status = array_key_exists('status', $body)
+            ? trim((string) $body['status'])
+            : (string) ($existing['status'] ?? 'completed');
+        if (!in_array($status, ['upcoming', 'ongoing', 'completed'], true)) {
+            $status = 'completed';
+        }
+
+        $languageType = array_key_exists('language_type', $body)
+            ? trim((string) $body['language_type'])
+            : (string) ($existing['language_type'] ?? 'vietsub');
+        if (!in_array($languageType, ['vietsub', 'thuyetminh', 'longtieng', 'bilingual'], true)) {
+            $languageType = 'vietsub';
+        }
+
+        $imdbRating = array_key_exists('imdb_rating', $body)
+            ? self::parseOptionalRating($body['imdb_rating'], 'IMDb')
+            : (isset($existing['imdb_rating']) && $existing['imdb_rating'] !== null ? (float) $existing['imdb_rating'] : null);
+
+        $tmdbRating = array_key_exists('tmdb_rating', $body)
+            ? self::parseOptionalRating($body['tmdb_rating'], 'TMDb')
+            : (isset($existing['tmdb_rating']) && $existing['tmdb_rating'] !== null ? (float) $existing['tmdb_rating'] : null);
+
+        $isFeatured = array_key_exists('is_featured', $body)
+            ? (!empty($body['is_featured']) ? 1 : 0)
+            : (int) ($existing['is_featured'] ?? 0);
+
+        $topicIds = array_key_exists('topic_ids', $body) && is_array($body['topic_ids']) ? $body['topic_ids'] : null;
+        $actorIds = array_key_exists('actor_ids', $body) && is_array($body['actor_ids']) ? $body['actor_ids'] : null;
 
         $releaseYear = $existing['release_year'] !== null ? (int) $existing['release_year'] : null;
         if (array_key_exists('release_year', $body)) {
@@ -314,31 +493,51 @@ class AdminController
             Response::error('Slug phim đã được sử dụng bởi phim khác', 409);
         }
 
-        $updateStmt = $pdo->prepare(
-            'UPDATE movies
-             SET category_id = :category_id,
-                 title = :title,
-                 slug = :slug,
-                 description = :description,
-                 poster_url = :poster_url,
-                 backdrop_url = :backdrop_url,
-                 country = :country,
-                 release_year = :release_year,
-                 type = :type
-             WHERE id = :id'
-        );
-        $updateStmt->execute([
-            ':category_id' => $categoryId,
-            ':title' => $title,
-            ':slug' => $slug,
-            ':description' => $description,
-            ':poster_url' => $posterUrl,
-            ':backdrop_url' => $backdropUrl,
-            ':country' => $country,
-            ':release_year' => $releaseYear,
-            ':type' => $type,
-            ':id' => $movieId,
-        ]);
+        $pdo->beginTransaction();
+        try {
+            $updateStmt = $pdo->prepare(
+                'UPDATE movies
+                 SET category_id = :category_id,
+                     title = :title,
+                     original_title = :original_title,
+                     slug = :slug,
+                     description = :description,
+                     poster_url = :poster_url,
+                     backdrop_url = :backdrop_url,
+                     country = :country,
+                     release_year = :release_year,
+                     type = :type,
+                     status = :status,
+                     language_type = :language_type,
+                     imdb_rating = :imdb_rating,
+                     tmdb_rating = :tmdb_rating,
+                     is_featured = :is_featured
+                 WHERE id = :id'
+            );
+            $updateStmt->execute([
+                ':category_id' => $categoryId,
+                ':title' => $title,
+                ':original_title' => $originalTitle,
+                ':slug' => $slug,
+                ':description' => $description,
+                ':poster_url' => $posterUrl,
+                ':backdrop_url' => $backdropUrl,
+                ':country' => $country,
+                ':release_year' => $releaseYear,
+                ':type' => $type,
+                ':status' => $status,
+                ':language_type' => $languageType,
+                ':imdb_rating' => $imdbRating,
+                ':tmdb_rating' => $tmdbRating,
+                ':is_featured' => $isFeatured,
+                ':id' => $movieId,
+            ]);
+            self::syncMovieRelations($pdo, $movieId, $topicIds, $actorIds);
+            $pdo->commit();
+        } catch (Throwable $e) {
+            $pdo->rollBack();
+            throw $e;
+        }
 
         $fetchStmt = $pdo->prepare('SELECT * FROM movies WHERE id = :id LIMIT 1');
         $fetchStmt->execute([':id' => $movieId]);
@@ -490,6 +689,10 @@ class AdminController
         $title = array_key_exists('title', $body)
             ? trim((string) $body['title'])
             : (string) $existing['title'];
+
+        $originalTitle = array_key_exists('original_title', $body)
+            ? (trim((string) $body['original_title']) !== '' ? trim((string) $body['original_title']) : null)
+            : ($existing['original_title'] ?? null);
 
         if ($episodeNumber === false || $episodeNumber <= 0 || $title === '') {
             Response::error('episode_number và title không hợp lệ', 400);
@@ -1184,5 +1387,336 @@ class AdminController
         }
 
         Response::success('Xóa bình luận thành công', ['id' => $commentId]);
+    }
+
+    // ========================================================================
+    // QUẢN LÝ CHỦ ĐỀ (CRUD TOPICS — BLK-02 "Bạn đang quan tâm gì?")
+    // ========================================================================
+
+    /**
+     * GET /api/admin/topics
+     */
+    public static function getTopics(): void
+    {
+        AuthMiddleware::requireAdmin();
+        $pdo = Database::getConnection();
+
+        $rows = $pdo->query(
+            'SELECT t.id, t.name, t.slug, t.bg_gradient, t.sort_order, t.is_active,
+                    COUNT(mt.movie_id) AS movie_count
+             FROM topics t
+             LEFT JOIN movie_topics mt ON mt.topic_id = t.id
+             GROUP BY t.id
+             ORDER BY t.sort_order ASC, t.id ASC'
+        )->fetchAll();
+
+        $items = array_map(static fn(array $r): array => [
+            'id' => (int) $r['id'],
+            'name' => $r['name'],
+            'slug' => $r['slug'],
+            'bg_gradient' => $r['bg_gradient'],
+            'sort_order' => (int) $r['sort_order'],
+            'is_active' => (int) $r['is_active'],
+            'movie_count' => (int) $r['movie_count'],
+        ], $rows);
+
+        Response::success('Lấy danh sách chủ đề thành công', $items);
+    }
+
+    /**
+     * POST /api/admin/topics
+     */
+    public static function createTopic(): void
+    {
+        AuthMiddleware::requireAdmin();
+        $body = self::getJsonBody();
+        $name = trim((string) ($body['name'] ?? ''));
+        $slugInput = trim((string) ($body['slug'] ?? ''));
+        $bgGradient = trim((string) ($body['bg_gradient'] ?? 'linear-gradient(150deg, #b9366f 0%, #9b275a 100%)'));
+        $sortOrder = isset($body['sort_order']) ? max(0, (int) $body['sort_order']) : 10;
+        $isActive = array_key_exists('is_active', $body) ? (!empty($body['is_active']) ? 1 : 0) : 1;
+
+        if ($name === '') {
+            Response::error('Vui lòng nhập tên chủ đề', 400);
+        }
+        $slug = $slugInput !== '' ? self::slugify($slugInput) : self::slugify($name);
+        if ($slug === '') {
+            Response::error('Không thể tạo slug hợp lệ cho chủ đề', 400);
+        }
+
+        $pdo = Database::getConnection();
+        $check = $pdo->prepare('SELECT 1 FROM topics WHERE slug = :slug LIMIT 1');
+        $check->execute([':slug' => $slug]);
+        if ($check->fetchColumn()) {
+            Response::error('Slug chủ đề đã tồn tại', 409);
+        }
+
+        $ins = $pdo->prepare(
+            'INSERT INTO topics (name, slug, bg_gradient, sort_order, is_active)
+             VALUES (:name, :slug, :bg, :ord, :active)'
+        );
+        $ins->execute([
+            ':name' => $name,
+            ':slug' => $slug,
+            ':bg' => $bgGradient !== '' ? $bgGradient : 'linear-gradient(150deg, #b9366f 0%, #9b275a 100%)',
+            ':ord' => $sortOrder,
+            ':active' => $isActive,
+        ]);
+
+        Response::success('Thêm chủ đề mới thành công', [
+            'id' => (int) $pdo->lastInsertId(),
+            'name' => $name,
+            'slug' => $slug,
+            'bg_gradient' => $bgGradient,
+            'sort_order' => $sortOrder,
+            'is_active' => $isActive,
+            'movie_count' => 0,
+        ], 201);
+    }
+
+    /**
+     * PUT /api/admin/topics/{id}
+     */
+    public static function updateTopic(string $idParam): void
+    {
+        AuthMiddleware::requireAdmin();
+        if (!ctype_digit($idParam) || (int) $idParam <= 0) {
+            Response::error('ID chủ đề không hợp lệ', 400);
+        }
+        $topicId = (int) $idParam;
+        $pdo = Database::getConnection();
+
+        $curStmt = $pdo->prepare('SELECT * FROM topics WHERE id = :id LIMIT 1');
+        $curStmt->execute([':id' => $topicId]);
+        $cur = $curStmt->fetch();
+        if (!$cur) {
+            Response::error('Không tìm thấy chủ đề', 404);
+        }
+
+        $body = self::getJsonBody();
+        $name = array_key_exists('name', $body) ? trim((string) $body['name']) : (string) $cur['name'];
+        $slugInput = array_key_exists('slug', $body) ? trim((string) $body['slug']) : (string) $cur['slug'];
+        $slug = $slugInput !== '' ? self::slugify($slugInput) : self::slugify($name);
+        $bgGradient = array_key_exists('bg_gradient', $body) ? trim((string) $body['bg_gradient']) : (string) $cur['bg_gradient'];
+        $sortOrder = array_key_exists('sort_order', $body) ? max(0, (int) $body['sort_order']) : (int) $cur['sort_order'];
+        $isActive = array_key_exists('is_active', $body) ? (!empty($body['is_active']) ? 1 : 0) : (int) $cur['is_active'];
+
+        if ($name === '' || $slug === '') {
+            Response::error('Tên và slug chủ đề không hợp lệ', 400);
+        }
+
+        $dup = $pdo->prepare('SELECT 1 FROM topics WHERE slug = :slug AND id <> :id LIMIT 1');
+        $dup->execute([':slug' => $slug, ':id' => $topicId]);
+        if ($dup->fetchColumn()) {
+            Response::error('Slug chủ đề đã được sử dụng', 409);
+        }
+
+        $upd = $pdo->prepare(
+            'UPDATE topics SET name = :name, slug = :slug, bg_gradient = :bg, sort_order = :ord, is_active = :active WHERE id = :id'
+        );
+        $upd->execute([
+            ':name' => $name,
+            ':slug' => $slug,
+            ':bg' => $bgGradient,
+            ':ord' => $sortOrder,
+            ':active' => $isActive,
+            ':id' => $topicId,
+        ]);
+
+        Response::success('Cập nhật chủ đề thành công', [
+            'id' => $topicId,
+            'name' => $name,
+            'slug' => $slug,
+            'bg_gradient' => $bgGradient,
+            'sort_order' => $sortOrder,
+            'is_active' => $isActive,
+        ]);
+    }
+
+    /**
+     * DELETE /api/admin/topics/{id}
+     */
+    public static function deleteTopic(string $idParam): void
+    {
+        AuthMiddleware::requireAdmin();
+        if (!ctype_digit($idParam) || (int) $idParam <= 0) {
+            Response::error('ID chủ đề không hợp lệ', 400);
+        }
+        $topicId = (int) $idParam;
+        $pdo = Database::getConnection();
+        $stmt = $pdo->prepare('DELETE FROM topics WHERE id = :id');
+        $stmt->execute([':id' => $topicId]);
+        if ($stmt->rowCount() === 0) {
+            Response::error('Không tìm thấy chủ đề để xóa', 404);
+        }
+        Response::success('Xóa chủ đề thành công', ['id' => $topicId]);
+    }
+
+    // ========================================================================
+    // QUẢN LÝ DIỄN VIÊN (CRUD ACTORS — Live Search & Chi tiết phim)
+    // ========================================================================
+
+    /**
+     * GET /api/admin/actors?search=&page=&limit=
+     */
+    public static function getActors(): void
+    {
+        AuthMiddleware::requireAdmin();
+        $search = isset($_GET['search']) ? trim((string) $_GET['search']) : '';
+        $page = max(1, (int) ($_GET['page'] ?? 1));
+        $limit = min(200, max(1, (int) ($_GET['limit'] ?? 50)));
+        $offset = ($page - 1) * $limit;
+
+        $whereSql = '';
+        $params = [];
+        if ($search !== '') {
+            $whereSql = 'WHERE a.name LIKE :search OR a.slug LIKE :search2';
+            $params[':search'] = '%' . $search . '%';
+            $params[':search2'] = '%' . $search . '%';
+        }
+
+        $pdo = Database::getConnection();
+        $cntStmt = $pdo->prepare("SELECT COUNT(*) FROM actors a {$whereSql}");
+        $cntStmt->execute($params);
+        $totalItems = (int) $cntStmt->fetchColumn();
+
+        $stmt = $pdo->prepare(
+            "SELECT a.id, a.name, a.slug, a.avatar_url, COUNT(ma.movie_id) AS movie_count
+             FROM actors a
+             LEFT JOIN movie_actors ma ON ma.actor_id = a.id
+             {$whereSql}
+             GROUP BY a.id
+             ORDER BY a.name ASC, a.id DESC
+             LIMIT :limit OFFSET :offset"
+        );
+        foreach ($params as $k => $v) {
+            $stmt->bindValue($k, $v, PDO::PARAM_STR);
+        }
+        $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+        $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+        $stmt->execute();
+
+        $items = array_map(static fn(array $r): array => [
+            'id' => (int) $r['id'],
+            'name' => $r['name'],
+            'slug' => $r['slug'],
+            'avatar_url' => $r['avatar_url'],
+            'movie_count' => (int) $r['movie_count'],
+        ], $stmt->fetchAll());
+
+        Response::success('Lấy danh sách diễn viên thành công', [
+            'items' => $items,
+            'pagination' => [
+                'page' => $page,
+                'limit' => $limit,
+                'total_items' => $totalItems,
+                'total_pages' => $totalItems > 0 ? (int) ceil($totalItems / $limit) : 0,
+            ],
+        ]);
+    }
+
+    /**
+     * POST /api/admin/actors
+     */
+    public static function createActor(): void
+    {
+        AuthMiddleware::requireAdmin();
+        $body = self::getJsonBody();
+        $name = trim((string) ($body['name'] ?? ''));
+        $slugInput = trim((string) ($body['slug'] ?? ''));
+        $avatarUrl = self::normalizeImageUrl(isset($body['avatar_url']) ? (string) $body['avatar_url'] : null, 400);
+
+        if ($name === '') {
+            Response::error('Vui lòng nhập tên diễn viên', 400);
+        }
+        $slug = $slugInput !== '' ? self::slugify($slugInput) : self::slugify($name);
+        if ($slug === '') {
+            Response::error('Không thể tạo slug hợp lệ cho diễn viên', 400);
+        }
+
+        $pdo = Database::getConnection();
+        $dup = $pdo->prepare('SELECT 1 FROM actors WHERE slug = :slug LIMIT 1');
+        $dup->execute([':slug' => $slug]);
+        if ($dup->fetchColumn()) {
+            Response::error('Slug diễn viên đã tồn tại', 409);
+        }
+
+        $ins = $pdo->prepare('INSERT INTO actors (name, slug, avatar_url) VALUES (:name, :slug, :avatar)');
+        $ins->execute([':name' => $name, ':slug' => $slug, ':avatar' => $avatarUrl]);
+
+        Response::success('Thêm diễn viên thành công', [
+            'id' => (int) $pdo->lastInsertId(),
+            'name' => $name,
+            'slug' => $slug,
+            'avatar_url' => $avatarUrl,
+            'movie_count' => 0,
+        ], 201);
+    }
+
+    /**
+     * PUT /api/admin/actors/{id}
+     */
+    public static function updateActor(string $idParam): void
+    {
+        AuthMiddleware::requireAdmin();
+        if (!ctype_digit($idParam) || (int) $idParam <= 0) {
+            Response::error('ID diễn viên không hợp lệ', 400);
+        }
+        $actorId = (int) $idParam;
+        $pdo = Database::getConnection();
+
+        $curStmt = $pdo->prepare('SELECT * FROM actors WHERE id = :id LIMIT 1');
+        $curStmt->execute([':id' => $actorId]);
+        $cur = $curStmt->fetch();
+        if (!$cur) {
+            Response::error('Không tìm thấy diễn viên', 404);
+        }
+
+        $body = self::getJsonBody();
+        $name = array_key_exists('name', $body) ? trim((string) $body['name']) : (string) $cur['name'];
+        $slugInput = array_key_exists('slug', $body) ? trim((string) $body['slug']) : (string) $cur['slug'];
+        $slug = $slugInput !== '' ? self::slugify($slugInput) : self::slugify($name);
+        $avatarUrl = array_key_exists('avatar_url', $body)
+            ? self::normalizeImageUrl($body['avatar_url'] !== null ? (string) $body['avatar_url'] : null, 400)
+            : $cur['avatar_url'];
+
+        if ($name === '' || $slug === '') {
+            Response::error('Tên và slug diễn viên không hợp lệ', 400);
+        }
+
+        $dup = $pdo->prepare('SELECT 1 FROM actors WHERE slug = :slug AND id <> :id LIMIT 1');
+        $dup->execute([':slug' => $slug, ':id' => $actorId]);
+        if ($dup->fetchColumn()) {
+            Response::error('Slug diễn viên đã được sử dụng', 409);
+        }
+
+        $upd = $pdo->prepare('UPDATE actors SET name = :name, slug = :slug, avatar_url = :avatar WHERE id = :id');
+        $upd->execute([':name' => $name, ':slug' => $slug, ':avatar' => $avatarUrl, ':id' => $actorId]);
+
+        Response::success('Cập nhật diễn viên thành công', [
+            'id' => $actorId,
+            'name' => $name,
+            'slug' => $slug,
+            'avatar_url' => $avatarUrl,
+        ]);
+    }
+
+    /**
+     * DELETE /api/admin/actors/{id}
+     */
+    public static function deleteActor(string $idParam): void
+    {
+        AuthMiddleware::requireAdmin();
+        if (!ctype_digit($idParam) || (int) $idParam <= 0) {
+            Response::error('ID diễn viên không hợp lệ', 400);
+        }
+        $actorId = (int) $idParam;
+        $pdo = Database::getConnection();
+        $stmt = $pdo->prepare('DELETE FROM actors WHERE id = :id');
+        $stmt->execute([':id' => $actorId]);
+        if ($stmt->rowCount() === 0) {
+            Response::error('Không tìm thấy diễn viên để xóa', 404);
+        }
+        Response::success('Xóa diễn viên thành công', ['id' => $actorId]);
     }
 }

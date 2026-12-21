@@ -1,0 +1,8 @@
+<IfModule mod_headers.c>
+    # Không cache các file HTML để trình duyệt luôn nạp bản giao diện mới nhất sau mỗi lần deploy
+    <FilesMatch "\.(html|htm)$">
+        Header set Cache-Control "no-cache, no-store, must-revalidate"
+        Header set Pragma "no-cache"
+        Header set Expires "0"
+    </FilesMatch>
+</IfModule>

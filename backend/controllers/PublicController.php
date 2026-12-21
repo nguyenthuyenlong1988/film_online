@@ -73,6 +73,10 @@ class PublicController
         $country = isset($_GET['country']) ? trim((string) $_GET['country']) : '';
         $search = isset($_GET['search']) ? trim((string) $_GET['search']) : '';
         $type = isset($_GET['type']) ? trim((string) $_GET['type']) : '';
+        $language = isset($_GET['language']) ? trim((string) $_GET['language']) : '';
+        $topic = isset($_GET['topic']) ? trim((string) $_GET['topic']) : '';
+        $status = isset($_GET['status']) ? trim((string) $_GET['status']) : '';
+        $featured = isset($_GET['featured']) ? trim((string) $_GET['featured']) : '';
         $sort = isset($_GET['sort']) ? trim((string) $_GET['sort']) : 'latest';
 
         $pageRaw = $_GET['page'] ?? '1';
@@ -107,8 +111,9 @@ class PublicController
         }
 
         if ($search !== '') {
-            $where[] = 'm.title LIKE :search';
+            $where[] = '(m.title LIKE :search OR m.original_title LIKE :search_orig)';
             $params[':search'] = '%' . $search . '%';
+            $params[':search_orig'] = '%' . $search . '%';
         }
 
         if ($type !== '') {
@@ -116,28 +121,53 @@ class PublicController
             $params[':type'] = $type;
         }
 
+        if ($language !== '' && in_array($language, ['vietsub', 'thuyetminh', 'longtieng', 'bilingual'], true)) {
+            $where[] = 'm.language_type = :language';
+            $params[':language'] = $language;
+        }
+
+        if ($status !== '' && in_array($status, ['upcoming', 'ongoing', 'completed'], true)) {
+            $where[] = 'm.status = :status';
+            $params[':status'] = $status;
+        }
+
+        if ($featured === '1') {
+            $where[] = 'm.is_featured = 1';
+        }
+
+        $topicJoin = '';
+        if ($topic !== '') {
+            $topicJoin = 'INNER JOIN movie_topics mt ON mt.movie_id = m.id INNER JOIN topics t ON t.id = mt.topic_id';
+            $where[] = 't.slug = :topic';
+            $params[':topic'] = $topic;
+        }
+
         $whereSql = $where !== [] ? 'WHERE ' . implode(' AND ', $where) : '';
         $pdo = Database::getConnection();
 
-        $countSql = "SELECT COUNT(*)
+        $countSql = "SELECT COUNT(DISTINCT m.id)
                      FROM movies m
                      INNER JOIN categories c ON c.id = m.category_id
+                     {$topicJoin}
                      {$whereSql}";
         $countStmt = $pdo->prepare($countSql);
         $countStmt->execute($params);
         $totalItems = (int) $countStmt->fetchColumn();
 
-        $orderBySql = $sort === 'views'
-            ? 'ORDER BY m.views DESC, m.id DESC'
-            : 'ORDER BY m.created_at DESC, m.id DESC';
+        $orderBySql = match ($sort) {
+            'views' => 'ORDER BY m.views DESC, m.id DESC',
+            'updated_at' => 'ORDER BY m.updated_at DESC, m.id DESC',
+            default => 'ORDER BY m.created_at DESC, m.id DESC',
+        };
 
         $offset = ($page - 1) * $limit;
-        $listSql = "SELECT
+        $listSql = "SELECT DISTINCT
                         m.*,
                         c.name AS category_name,
                         c.slug AS category_slug
                     FROM movies m
                     INNER JOIN categories c ON c.id = m.category_id
+                    {$topicJoin}
                     {$whereSql}
                     {$orderBySql}
                     LIMIT :limit OFFSET :offset";
@@ -157,6 +187,7 @@ class PublicController
             'category_name' => $row['category_name'],
             'category_slug' => $row['category_slug'],
             'title' => $row['title'],
+            'original_title' => $row['original_title'] ?? null,
             'slug' => $row['slug'],
             'description' => $row['description'],
             'poster_url' => $row['poster_url'],
@@ -164,6 +195,11 @@ class PublicController
             'country' => $row['country'] ?? null,
             'release_year' => $row['release_year'] !== null ? (int) $row['release_year'] : null,
             'type' => $row['type'],
+            'status' => $row['status'] ?? 'completed',
+            'language_type' => $row['language_type'] ?? 'vietsub',
+            'imdb_rating' => isset($row['imdb_rating']) && $row['imdb_rating'] !== null ? (float) $row['imdb_rating'] : null,
+            'tmdb_rating' => isset($row['tmdb_rating']) && $row['tmdb_rating'] !== null ? (float) $row['tmdb_rating'] : null,
+            'is_featured' => isset($row['is_featured']) ? (int) $row['is_featured'] : 0,
             'views' => (int) $row['views'],
             'created_at' => $row['created_at'],
         ], $rows);
@@ -413,6 +449,359 @@ class PublicController
                 'total_items' => $totalItems,
                 'total_pages' => $totalPages,
             ],
+        ]);
+    }
+
+    /**
+     * Chuẩn hóa 1 bản ghi phim trả về cho Trang chủ (SCR-01)
+     *
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    private static function formatHomeMovie(array $row, array $favMap = []): array
+    {
+        $id = (int) $row['id'];
+        return [
+            'id' => $id,
+            'title' => $row['title'],
+            'original_title' => $row['original_title'] ?? null,
+            'slug' => $row['slug'],
+            'description' => $row['description'] ?? null,
+            'poster_url' => $row['poster_url'] ?? null,
+            'backdrop_url' => $row['backdrop_url'] ?? null,
+            'country' => $row['country'] ?? 'Mỹ',
+            'release_year' => isset($row['release_year']) && $row['release_year'] !== null ? (int) $row['release_year'] : null,
+            'type' => $row['type'] ?? 'single',
+            'status' => $row['status'] ?? 'completed',
+            'language_type' => $row['language_type'] ?? 'vietsub',
+            'imdb_rating' => isset($row['imdb_rating']) && $row['imdb_rating'] !== null ? (float) $row['imdb_rating'] : null,
+            'tmdb_rating' => isset($row['tmdb_rating']) && $row['tmdb_rating'] !== null ? (float) $row['tmdb_rating'] : null,
+            'latest_episode' => isset($row['latest_episode']) ? (int) $row['latest_episode'] : 1,
+            'episode_count' => isset($row['episode_count']) ? (int) $row['episode_count'] : 1,
+            'views' => (int) ($row['views'] ?? 0),
+            'category_name' => $row['category_name'] ?? null,
+            'category_slug' => $row['category_slug'] ?? null,
+            'is_favorited' => isset($favMap[$id]),
+        ];
+    }
+
+    /**
+     * GET /api/topics
+     */
+    public static function getTopics(): void
+    {
+        $pdo = Database::getConnection();
+        $rows = $pdo->query(
+            'SELECT id, name, slug, bg_gradient, sort_order
+             FROM topics
+             WHERE is_active = 1
+             ORDER BY sort_order ASC, id ASC'
+        )->fetchAll();
+
+        $items = array_map(static fn(array $r): array => [
+            'id' => (int) $r['id'],
+            'name' => $r['name'],
+            'slug' => $r['slug'],
+            'bg_gradient' => $r['bg_gradient'],
+        ], $rows);
+
+        Response::success('Lấy danh sách chủ đề thành công', $items);
+    }
+
+    /**
+     * GET /api/search/suggest?q=<keyword>
+     * Live Search Dropdown (>= 2 ký tự) trả về cả PHIM và DIỄN VIÊN
+     */
+    public static function searchSuggest(): void
+    {
+        $q = isset($_GET['q']) ? trim((string) $_GET['q']) : '';
+        if (mb_strlen($q, 'UTF-8') < 2) {
+            Response::success('Gợi ý tìm kiếm', ['movies' => [], 'actors' => []]);
+        }
+
+        $pdo = Database::getConnection();
+        $like = '%' . $q . '%';
+
+        $movStmt = $pdo->prepare(
+            "SELECT
+                m.id, m.title, m.original_title, m.slug, m.poster_url, m.release_year,
+                m.type, m.status,
+                COALESCE((SELECT MAX(e.episode_number) FROM episodes e WHERE e.movie_id = m.id), 1) AS latest_episode
+             FROM movies m
+             WHERE m.title LIKE :q1 OR m.original_title LIKE :q2
+             ORDER BY m.views DESC, m.id DESC
+             LIMIT 6"
+        );
+        $movStmt->execute([':q1' => $like, ':q2' => $like]);
+        $movies = array_map(static function (array $r): array {
+            $badge = $r['status'] === 'upcoming'
+                ? 'Sắp chiếu'
+                : ($r['type'] === 'series'
+                    ? ($r['status'] === 'completed'
+                        ? 'Hoàn tất (' . (int) $r['latest_episode'] . '/' . (int) $r['latest_episode'] . ')'
+                        : 'Tập ' . (int) $r['latest_episode'])
+                    : 'Full');
+            return [
+                'id' => (int) $r['id'],
+                'title' => $r['title'],
+                'original_title' => $r['original_title'],
+                'slug' => $r['slug'],
+                'poster_url' => $r['poster_url'],
+                'release_year' => $r['release_year'] !== null ? (int) $r['release_year'] : null,
+                'badge_text' => $badge,
+            ];
+        }, $movStmt->fetchAll());
+
+        $actors = [];
+        try {
+            $actStmt = $pdo->prepare(
+                'SELECT id, name, slug, avatar_url
+                 FROM actors
+                 WHERE name LIKE :q
+                 ORDER BY name ASC
+                 LIMIT 4'
+            );
+            $actStmt->execute([':q' => $like]);
+            $actors = array_map(static fn(array $r): array => [
+                'id' => (int) $r['id'],
+                'name' => $r['name'],
+                'slug' => $r['slug'],
+                'avatar_url' => $r['avatar_url'],
+            ], $actStmt->fetchAll());
+        } catch (Throwable) {
+            $actors = [];
+        }
+
+        Response::success('Gợi ý tìm kiếm thành công', [
+            'movies' => $movies,
+            'actors' => $actors,
+        ]);
+    }
+
+    /**
+     * GET /api/home
+     * Endpoint tổng hợp toàn bộ dữ liệu cho Màn hình Trang chủ (SCR-01) trong 1 request
+     */
+    public static function getHome(): void
+    {
+        $pdo = Database::getConnection();
+        $auth = AuthMiddleware::optionalAuthenticate();
+        $userId = $auth ? (int) $auth['user_id'] : null;
+
+        $favMap = [];
+        if ($userId !== null) {
+            $favStmt = $pdo->prepare('SELECT movie_id FROM favorites WHERE user_id = :uid');
+            $favStmt->execute([':uid' => $userId]);
+            foreach ($favStmt->fetchAll(PDO::FETCH_COLUMN) as $mid) {
+                $favMap[(int) $mid] = true;
+            }
+        }
+
+        $movieSelect = "SELECT
+                            m.*,
+                            c.name AS category_name,
+                            c.slug AS category_slug,
+                            COALESCE(ep.max_ep, 1) AS latest_episode,
+                            COALESCE(ep.ep_cnt, 1) AS episode_count
+                        FROM movies m
+                        INNER JOIN categories c ON c.id = m.category_id
+                        LEFT JOIN (
+                            SELECT movie_id, MAX(episode_number) AS max_ep, COUNT(*) AS ep_cnt
+                            FROM episodes
+                            GROUP BY movie_id
+                        ) ep ON ep.movie_id = m.id";
+
+        $fetchMovies = static function (string $whereOrderLimit, array $params = []) use ($pdo, $movieSelect, $favMap): array {
+            $stmt = $pdo->prepare($movieSelect . ' ' . $whereOrderLimit);
+            $stmt->execute($params);
+            return array_map(
+                static fn(array $row): array => self::formatHomeMovie($row, $favMap),
+                $stmt->fetchAll()
+            );
+        };
+
+        $totalMovies = (int) $pdo->query('SELECT COUNT(*) FROM movies')->fetchColumn();
+
+        // BLK-01: Hero Slider (9 phim nổi bật)
+        $hero = $fetchMovies('ORDER BY m.is_featured DESC, m.id DESC LIMIT 9');
+
+        // BLK-02: Topics (top 5 + tổng số)
+        $topicsTotal = 0;
+        $topicsItems = [];
+        try {
+            $topicsTotal = (int) $pdo->query('SELECT COUNT(*) FROM topics WHERE is_active = 1')->fetchColumn();
+            $topicsItems = array_map(
+                static fn(array $r): array => [
+                    'id' => (int) $r['id'],
+                    'name' => $r['name'],
+                    'slug' => $r['slug'],
+                    'bg_gradient' => $r['bg_gradient'],
+                ],
+                $pdo->query('SELECT id, name, slug, bg_gradient FROM topics WHERE is_active = 1 ORDER BY sort_order ASC, id ASC LIMIT 5')->fetchAll()
+            );
+        } catch (Throwable) {
+            // Bỏ qua nếu chưa có bảng topics
+        }
+
+        // BLK-03: Xem Tiếp (chỉ Member)
+        $continueWatching = [];
+        if ($userId !== null) {
+            $cwStmt = $pdo->prepare(
+                'SELECT
+                    wh.movie_id, m.title, m.original_title, m.slug, m.poster_url, m.type,
+                    wh.episode_id, e.episode_number, wh.progress_seconds, wh.duration_seconds, wh.updated_at
+                 FROM watch_history wh
+                 INNER JOIN movies m ON m.id = wh.movie_id
+                 INNER JOIN episodes e ON e.id = wh.episode_id
+                 WHERE wh.user_id = :uid
+                 ORDER BY wh.updated_at DESC, wh.id DESC
+                 LIMIT 12'
+            );
+            $cwStmt->execute([':uid' => $userId]);
+            $continueWatching = array_map(static fn(array $r): array => [
+                'movie_id' => (int) $r['movie_id'],
+                'title' => $r['title'],
+                'original_title' => $r['original_title'],
+                'slug' => $r['slug'],
+                'poster_url' => $r['poster_url'],
+                'type' => $r['type'],
+                'episode_number' => (int) $r['episode_number'],
+                'progress_seconds' => (int) $r['progress_seconds'],
+                'duration_seconds' => (int) $r['duration_seconds'],
+            ], $cwStmt->fetchAll());
+        }
+
+        // BLK-04..06: 3 kệ Quốc gia 16:9
+        $regionalShelves = [
+            [
+                'key' => 'kr',
+                'title' => 'Phim Hàn Quốc mới',
+                'title_class' => 'shelf-title-purple',
+                'country' => 'Hàn Quốc',
+                'items' => $fetchMovies('WHERE m.country = :c ORDER BY m.updated_at DESC, m.id DESC LIMIT 10', [':c' => 'Hàn Quốc']),
+            ],
+            [
+                'key' => 'cn',
+                'title' => 'Phim Trung Quốc mới',
+                'title_class' => 'shelf-title-gold',
+                'country' => 'Trung Quốc',
+                'items' => $fetchMovies('WHERE m.country = :c ORDER BY m.updated_at DESC, m.id DESC LIMIT 10', [':c' => 'Trung Quốc']),
+            ],
+            [
+                'key' => 'us',
+                'title' => 'Phim Âu Mỹ mới',
+                'title_class' => 'shelf-title-blue',
+                'country' => 'Mỹ',
+                'items' => $fetchMovies('WHERE m.country = :c ORDER BY m.updated_at DESC, m.id DESC LIMIT 10', [':c' => 'Mỹ']),
+            ],
+        ];
+
+        // BLK-07: Cộng đồng (Bình luận mới + Sôi nổi nhất + Yêu thích nhất + Thể loại hot)
+        $recentComments = array_map(static fn(array $r): array => [
+            'id' => (int) $r['id'],
+            'content' => $r['content'],
+            'created_at' => $r['created_at'],
+            'user' => [
+                'username' => $r['username'],
+                'avatar_url' => $r['avatar_url'],
+                'role' => $r['role'],
+            ],
+            'movie' => [
+                'title' => $r['movie_title'],
+                'slug' => $r['movie_slug'],
+                'poster_url' => $r['movie_poster'],
+                'backdrop_url' => $r['movie_backdrop'],
+            ],
+        ], $pdo->query(
+            'SELECT
+                cm.id, cm.content, cm.created_at,
+                u.username, u.avatar_url, u.role,
+                m.title AS movie_title, m.slug AS movie_slug, m.poster_url AS movie_poster, m.backdrop_url AS movie_backdrop
+             FROM comments cm
+             INNER JOIN users u ON u.id = cm.user_id
+             INNER JOIN movies m ON m.id = cm.movie_id
+             ORDER BY cm.created_at DESC, cm.id DESC
+             LIMIT 10'
+        )->fetchAll());
+
+        $trendingMovies = array_map(static fn(array $r): array => [
+            'id' => (int) $r['id'],
+            'title' => $r['title'],
+            'slug' => $r['slug'],
+            'poster_url' => $r['poster_url'],
+            'views' => (int) $r['views'],
+        ], $pdo->query(
+            'SELECT m.id, m.title, m.slug, m.poster_url, m.views,
+                    ((m.views * 0.01) + (COUNT(c.id) * 5)) AS hot_score
+             FROM movies m
+             LEFT JOIN comments c ON c.movie_id = m.id
+             GROUP BY m.id
+             ORDER BY hot_score DESC, m.views DESC
+             LIMIT 5'
+        )->fetchAll());
+
+        $topFavoritedMovies = array_map(static fn(array $r): array => [
+            'id' => (int) $r['id'],
+            'title' => $r['title'],
+            'slug' => $r['slug'],
+            'poster_url' => $r['poster_url'],
+            'fav_count' => (int) $r['fav_count'],
+        ], $pdo->query(
+            'SELECT m.id, m.title, m.slug, m.poster_url, COUNT(f.id) AS fav_count
+             FROM movies m
+             LEFT JOIN favorites f ON f.movie_id = m.id
+             GROUP BY m.id
+             ORDER BY fav_count DESC, m.views DESC
+             LIMIT 5'
+        )->fetchAll());
+
+        $hotCategories = array_map(static fn(array $r): array => [
+            'id' => (int) $r['id'],
+            'name' => $r['name'],
+            'slug' => $r['slug'],
+            'total_views' => (int) $r['total_views'],
+        ], $pdo->query(
+            'SELECT c.id, c.name, c.slug, COALESCE(SUM(m.views), 0) AS total_views
+             FROM categories c
+             LEFT JOIN movies m ON m.category_id = c.id
+             GROUP BY c.id
+             ORDER BY total_views DESC, c.id ASC
+             LIMIT 8'
+        )->fetchAll());
+
+        // BLK-08..15
+        $bilingualMovies = $fetchMovies("WHERE m.language_type = 'bilingual' ORDER BY m.updated_at DESC, m.id DESC LIMIT 12");
+        $recentlyUpdated = $fetchMovies('ORDER BY m.updated_at DESC, m.id DESC LIMIT 15');
+        $top10Series = $fetchMovies("WHERE m.type = 'series' ORDER BY m.views DESC, m.id DESC LIMIT 10");
+        $top10Single = $fetchMovies("WHERE m.type = 'single' ORDER BY m.views DESC, m.id DESC LIMIT 10");
+        $editorialHorror = $fetchMovies("WHERE c.slug = 'kinh-di' ORDER BY m.views DESC, m.id DESC LIMIT 12");
+        $latestSeries = $fetchMovies("WHERE m.type = 'series' ORDER BY m.created_at DESC, m.id DESC LIMIT 12");
+        $cinemaMovies = $fetchMovies("WHERE m.type = 'single' ORDER BY m.imdb_rating DESC, m.views DESC LIMIT 12");
+        $animeSpotlight = $fetchMovies("WHERE c.slug = 'hoat-hinh' ORDER BY m.views DESC, m.id DESC LIMIT 13");
+
+        Response::success('Lấy dữ liệu trang chủ thành công', [
+            'total_movies' => $totalMovies,
+            'hero' => $hero,
+            'topics' => [
+                'total' => $topicsTotal,
+                'items' => $topicsItems,
+            ],
+            'continue_watching' => $continueWatching,
+            'regional_shelves' => $regionalShelves,
+            'community' => [
+                'recent_comments' => $recentComments,
+                'trending_movies' => $trendingMovies,
+                'top_favorited_movies' => $topFavoritedMovies,
+                'hot_categories' => $hotCategories,
+            ],
+            'bilingual_movies' => $bilingualMovies,
+            'recently_updated' => $recentlyUpdated,
+            'top10_series' => $top10Series,
+            'top10_single' => $top10Single,
+            'editorial_horror' => $editorialHorror,
+            'latest_series' => $latestSeries,
+            'cinema_movies' => $cinemaMovies,
+            'anime_spotlight' => $animeSpotlight,
         ]);
     }
 }

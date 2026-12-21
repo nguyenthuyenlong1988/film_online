@@ -6,7 +6,7 @@
     <title>Quản trị Admin — Film Online</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/style.css?v=14">
-    <link rel="stylesheet" href="assets/css/admin.css?v=3">
+    <link rel="stylesheet" href="assets/css/admin.css?v=4">
 </head>
 <body>
     <!-- Màn hình chờ kiểm tra quyền Admin -->
@@ -36,6 +36,14 @@
                 <button type="button" class="admin-nav-btn" data-admin-section="taxonomies">
                     <span>🏷️</span>
                     <span>Thể loại &amp; Quốc gia</span>
+                </button>
+                <button type="button" class="admin-nav-btn" data-admin-section="topics">
+                    <span>🎨</span>
+                    <span>Chủ đề</span>
+                </button>
+                <button type="button" class="admin-nav-btn" data-admin-section="actors">
+                    <span>🎭</span>
+                    <span>Diễn viên</span>
                 </button>
                 <button type="button" class="admin-nav-btn" data-admin-section="users">
                     <span>👥</span>
@@ -137,7 +145,7 @@
 
                             <!-- Bộ lọc & Tìm kiếm -->
                             <div class="row g-2">
-                                <div class="col-12 col-md-4">
+                                <div class="col-12 col-md-3">
                                     <input
                                         type="search"
                                         id="adminMovieSearch"
@@ -155,16 +163,38 @@
                                         <option value="">Tất cả quốc gia</option>
                                     </select>
                                 </div>
-                                <div class="col-6 col-md-2">
-                                    <select id="adminFilterType" class="form-select form-select-sm form-select-dark">
-                                        <option value="">Tất cả loại phim</option>
+                                <div class="col-6 col-md-1">
+                                    <select id="adminFilterType" class="form-select form-select-sm form-select-dark" title="Loại phim">
+                                        <option value="">Loại</option>
                                         <option value="single">Phim lẻ</option>
                                         <option value="series">Phim bộ</option>
                                     </select>
                                 </div>
-                                <div class="col-6 col-md-2">
-                                    <button type="button" class="btn btn-sm btn-dark-subtle w-100" id="btnAdminResetFilters">
-                                        Đặt lại bộ lọc
+                                <div class="col-6 col-md-1">
+                                    <select id="adminFilterStatus" class="form-select form-select-sm form-select-dark" title="Trạng thái">
+                                        <option value="">Trạng thái</option>
+                                        <option value="upcoming">Sắp chiếu</option>
+                                        <option value="ongoing">Đang phát</option>
+                                        <option value="completed">Hoàn tất</option>
+                                    </select>
+                                </div>
+                                <div class="col-6 col-md-1">
+                                    <select id="adminFilterLanguage" class="form-select form-select-sm form-select-dark" title="Ngôn ngữ">
+                                        <option value="">Ngôn ngữ</option>
+                                        <option value="vietsub">PĐ.</option>
+                                        <option value="thuyetminh">TM.</option>
+                                        <option value="longtieng">LT.</option>
+                                        <option value="bilingual">Song Ngữ</option>
+                                    </select>
+                                </div>
+                                <div class="col-6 col-md-1">
+                                    <button type="button" class="btn btn-sm btn-dark-subtle w-100" id="btnAdminFilterFeatured" title="Lọc phim ghim trên Hero Slider">
+                                        ★ Hero
+                                    </button>
+                                </div>
+                                <div class="col-12 col-md-1">
+                                    <button type="button" class="btn btn-sm btn-dark-subtle w-100" id="btnAdminResetFilters" title="Đặt lại bộ lọc">
+                                        ↺
                                     </button>
                                 </div>
                             </div>
@@ -174,11 +204,12 @@
                             <table class="admin-table">
                                 <thead>
                                     <tr>
+                                        <th style="width: 48px;" class="text-center" title="Ghim lên Hero Slider">★</th>
                                         <th>Poster</th>
                                         <th>Tên phim / Slug</th>
                                         <th>Thể loại</th>
                                         <th>Quốc gia</th>
-                                        <th>Loại</th>
+                                        <th>Loại / Nhãn</th>
                                         <th>Năm</th>
                                         <th>Lượt xem</th>
                                         <th class="text-end">Thao tác</th>
@@ -186,7 +217,7 @@
                                 </thead>
                                 <tbody id="adminMoviesTableBody">
                                     <tr>
-                                        <td colspan="8" class="text-center py-5 text-secondary">
+                                        <td colspan="9" class="text-center py-5 text-secondary">
                                             <div class="spinner-border spinner-border-sm text-danger me-2"></div>
                                             Đang tải danh sách phim...
                                         </td>
@@ -307,6 +338,151 @@
                                     </table>
                                 </div>
                             </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- SECTION 5: QUẢN LÝ CHỦ ĐỀ (ADM-02 — BLK-02 "Bạn đang quan tâm gì?") -->
+                <section id="section-topics" class="admin-section d-none">
+                    <div class="admin-panel-card">
+                        <div class="p-3 p-md-4 border-bottom border-secondary border-opacity-25">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <div>
+                                    <h2 class="h6 fw-bold mb-0" id="topicFormHeading">+ Thêm chủ đề mới</h2>
+                                    <div class="small text-secondary">5 chủ đề đang bật có Thứ tự nhỏ nhất sẽ tự hiển thị ở khối "Bạn đang quan tâm gì?" trên Trang chủ</div>
+                                </div>
+                                <button type="button" class="btn btn-sm btn-link text-secondary text-decoration-none d-none p-0" id="btnCancelEditTopic">
+                                    ✕ Hủy sửa
+                                </button>
+                            </div>
+                            <div id="topicFormAlert" class="alert alert-danger d-none small py-2 mb-3"></div>
+                            <form id="topicForm" class="row g-3 align-items-end" novalidate>
+                                <input type="hidden" id="topicFormId">
+                                <div class="col-12 col-md-4">
+                                    <label for="topicFormName" class="form-label small text-secondary mb-1">Tên chủ đề <span class="text-danger">*</span></label>
+                                    <input type="text" id="topicFormName" class="form-control form-control-sm form-control-dark" placeholder="VD: K-Drama Hàn Quốc" required>
+                                </div>
+                                <div class="col-12 col-md-3">
+                                    <label for="topicFormSlug" class="form-label small text-secondary mb-1">Slug (tùy chọn)</label>
+                                    <input type="text" id="topicFormSlug" class="form-control form-control-sm form-control-dark" placeholder="Bỏ trống để tự tạo">
+                                </div>
+                                <div class="col-6 col-md-2">
+                                    <label for="topicFormSort" class="form-label small text-secondary mb-1">Thứ tự ưu tiên</label>
+                                    <input type="number" id="topicFormSort" class="form-control form-control-sm form-control-dark" min="0" max="255" value="1">
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <div class="form-check form-switch mb-1">
+                                        <input class="form-check-input" type="checkbox" id="topicFormActive" checked>
+                                        <label class="form-check-label small text-white" for="topicFormActive">Hiển thị trên web</label>
+                                    </div>
+                                </div>
+
+                                <div class="col-12 col-md-7">
+                                    <label for="topicFormGradient" class="form-label small text-secondary mb-1">Màu nền thẻ (Chọn nhanh hoặc nhập CSS Gradient)</label>
+                                    <div class="d-flex flex-wrap gap-2 mb-2" id="topicColorPresets">
+                                        <button type="button" class="admin-color-swatch" data-gradient="linear-gradient(150deg, #b9366f 0%, #9b275a 100%)" style="background: linear-gradient(150deg, #b9366f 0%, #9b275a 100%);" title="Hồng rượu"></button>
+                                        <button type="button" class="admin-color-swatch" data-gradient="linear-gradient(150deg, #2d8772 0%, #236d5c 100%)" style="background: linear-gradient(150deg, #2d8772 0%, #236d5c 100%);" title="Xanh ngọc"></button>
+                                        <button type="button" class="admin-color-swatch" data-gradient="linear-gradient(150deg, #c66e3f 0%, #a9592f 100%)" style="background: linear-gradient(150deg, #c66e3f 0%, #a9592f 100%);" title="Cam đất"></button>
+                                        <button type="button" class="admin-color-swatch" data-gradient="linear-gradient(150deg, #ca586d 0%, #ae4458 100%)" style="background: linear-gradient(150deg, #ca586d 0%, #ae4458 100%);" title="Hồng đất"></button>
+                                        <button type="button" class="admin-color-swatch" data-gradient="linear-gradient(150deg, #2b8967 0%, #226f53 100%)" style="background: linear-gradient(150deg, #2b8967 0%, #226f53 100%);" title="Xanh lá"></button>
+                                        <button type="button" class="admin-color-swatch" data-gradient="linear-gradient(150deg, #2563eb 0%, #4f46e5 100%)" style="background: linear-gradient(150deg, #2563eb 0%, #4f46e5 100%);" title="Xanh dương"></button>
+                                        <button type="button" class="admin-color-swatch" data-gradient="linear-gradient(150deg, #6d28d9 0%, #4c1d95 100%)" style="background: linear-gradient(150deg, #6d28d9 0%, #4c1d95 100%);" title="Tím đậm"></button>
+                                    </div>
+                                    <input type="text" id="topicFormGradient" class="form-control form-control-sm form-control-dark" value="linear-gradient(150deg, #b9366f 0%, #9b275a 100%)">
+                                </div>
+
+                                <div class="col-12 col-md-3">
+                                    <label class="form-label small text-secondary mb-1">Xem trước thẻ</label>
+                                    <div id="topicCardLivePreview" class="admin-topic-preview-card" style="background: linear-gradient(150deg, #b9366f 0%, #9b275a 100%);">
+                                        <div class="fw-bold" id="topicPreviewTitle">K-Drama Hàn Quốc</div>
+                                        <div style="font-size: 0.72rem; opacity: 0.88;">Xem chủ đề &rsaquo;</div>
+                                    </div>
+                                </div>
+
+                                <div class="col-12 col-md-2">
+                                    <button type="submit" class="btn btn-sm btn-netflix w-100 py-2" id="btnSaveTopic">Lưu chủ đề</button>
+                                </div>
+                            </form>
+                        </div>
+
+                        <div class="table-responsive">
+                            <table class="admin-table">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 75px;">Thứ tự</th>
+                                        <th style="width: 220px;">Xem trước thẻ</th>
+                                        <th>Slug</th>
+                                        <th style="width: 100px;">Số phim</th>
+                                        <th style="width: 110px;">Trạng thái</th>
+                                        <th class="text-end" style="width: 150px;">Thao tác</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="adminTopicsTableBody">
+                                    <tr><td colspan="6" class="text-center py-4 text-secondary">Đang tải...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- SECTION 6: QUẢN LÝ DIỄN VIÊN (ADM-03 — Live Search Diễn viên) -->
+                <section id="section-actors" class="admin-section d-none">
+                    <div class="admin-panel-card">
+                        <div class="p-3 p-md-4 border-bottom border-secondary border-opacity-25">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <div>
+                                    <h2 class="h6 fw-bold mb-0" id="actorFormHeading">+ Thêm diễn viên mới</h2>
+                                    <div class="small text-secondary" id="adminActorsCountText">Dữ liệu hiển thị trong Live Search và gán vào từng bộ phim</div>
+                                </div>
+                                <button type="button" class="btn btn-sm btn-link text-secondary text-decoration-none d-none p-0" id="btnCancelEditActor">
+                                    ✕ Hủy sửa
+                                </button>
+                            </div>
+                            <div id="actorFormAlert" class="alert alert-danger d-none small py-2 mb-3"></div>
+                            <form id="actorForm" class="row g-2 align-items-end mb-3" novalidate>
+                                <input type="hidden" id="actorFormId">
+                                <div class="col-12 col-md-3">
+                                    <label for="actorFormName" class="form-label small text-secondary mb-1">Tên diễn viên <span class="text-danger">*</span></label>
+                                    <input type="text" id="actorFormName" class="form-control form-control-sm form-control-dark" placeholder="VD: Song Joong-ki" required>
+                                </div>
+                                <div class="col-12 col-md-3">
+                                    <label for="actorFormSlug" class="form-label small text-secondary mb-1">Slug (tùy chọn)</label>
+                                    <input type="text" id="actorFormSlug" class="form-control form-control-sm form-control-dark" placeholder="Bỏ trống để tự tạo">
+                                </div>
+                                <div class="col-12 col-md-4">
+                                    <label for="actorFormAvatar" class="form-label small text-secondary mb-1">Link ảnh đại diện (hỗ trợ Google Drive)</label>
+                                    <input type="url" id="actorFormAvatar" class="form-control form-control-sm form-control-dark" placeholder="https://...">
+                                </div>
+                                <div class="col-12 col-md-2">
+                                    <button type="submit" class="btn btn-sm btn-netflix w-100" id="btnSaveActor">Lưu diễn viên</button>
+                                </div>
+                            </form>
+
+                            <div class="row g-2">
+                                <div class="col-12 col-md-5">
+                                    <input type="search" id="adminActorSearch" class="form-control form-control-sm form-control-dark" placeholder="🔍 Tìm tên diễn viên...">
+                                </div>
+                                <div class="col-12 col-md-2">
+                                    <button type="button" class="btn btn-sm btn-dark-subtle w-100" id="btnAdminResetActorSearch">Đặt lại</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="table-responsive">
+                            <table class="admin-table">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 70px;">Ảnh</th>
+                                        <th>Tên diễn viên</th>
+                                        <th>Slug</th>
+                                        <th style="width: 110px;">Số phim</th>
+                                        <th class="text-end" style="width: 160px;">Thao tác</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="adminActorsTableBody">
+                                    <tr><td colspan="5" class="text-center py-4 text-secondary">Đang tải...</td></tr>
+                                </tbody>
+                            </table>
                         </div>
                     </div>
                 </section>
@@ -447,13 +623,17 @@
                         <input type="hidden" id="movieFormId">
 
                         <div class="row g-3">
-                            <div class="col-12 col-md-7">
-                                <label for="movieFormTitle" class="form-label small text-secondary">Tên phim <span class="text-danger">*</span></label>
+                            <div class="col-12 col-md-5">
+                                <label for="movieFormTitle" class="form-label small text-secondary">Tên phim (Tiếng Việt) <span class="text-danger">*</span></label>
                                 <input type="text" id="movieFormTitle" class="form-control form-control-dark" placeholder="VD: Đảo Hải Tặc" required>
                             </div>
-                            <div class="col-12 col-md-5">
+                            <div class="col-12 col-md-4">
+                                <label for="movieFormOriginalTitle" class="form-label small text-secondary">Tên gốc / Tiếng Anh</label>
+                                <input type="text" id="movieFormOriginalTitle" class="form-control form-control-dark" placeholder="VD: One Piece">
+                            </div>
+                            <div class="col-12 col-md-3">
                                 <label for="movieFormSlug" class="form-label small text-secondary">Slug (tùy chọn)</label>
-                                <input type="text" id="movieFormSlug" class="form-control form-control-dark" placeholder="Bỏ trống để tự tạo">
+                                <input type="text" id="movieFormSlug" class="form-control form-control-dark" placeholder="Tự tạo nếu trống">
                             </div>
 
                             <div class="col-6 col-md-4">
@@ -471,7 +651,7 @@
                                     </div>
                                 </div>
                             </div>
-                            <div class="col-6 col-md-3">
+                            <div class="col-6 col-md-4">
                                 <label class="form-label small text-secondary">Quốc gia <span class="text-danger">*</span></label>
                                 <input type="hidden" id="movieFormCountry">
                                 <div class="admin-searchable-select" id="movieCountrySelectWrap">
@@ -486,7 +666,7 @@
                                     </div>
                                 </div>
                             </div>
-                            <div class="col-6 col-md-3">
+                            <div class="col-6 col-md-2">
                                 <label for="movieFormType" class="form-label small text-secondary">Loại phim</label>
                                 <select id="movieFormType" class="form-select form-select-dark">
                                     <option value="single">Phim lẻ</option>
@@ -496,6 +676,53 @@
                             <div class="col-6 col-md-2">
                                 <label for="movieFormYear" class="form-label small text-secondary">Năm</label>
                                 <input type="number" id="movieFormYear" class="form-control form-control-dark" min="1900" max="2100" placeholder="2026">
+                            </div>
+
+                            <!-- Các trường mới phục vụ Trang chủ SCR-01 -->
+                            <div class="col-6 col-md-3">
+                                <label for="movieFormStatus" class="form-label small text-secondary">Trạng thái phát hành</label>
+                                <select id="movieFormStatus" class="form-select form-select-dark">
+                                    <option value="completed">Hoàn tất</option>
+                                    <option value="ongoing">Đang phát</option>
+                                    <option value="upcoming">Sắp chiếu</option>
+                                </select>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <label for="movieFormLanguage" class="form-label small text-secondary">Ngôn ngữ / Phụ đề</label>
+                                <select id="movieFormLanguage" class="form-select form-select-dark">
+                                    <option value="vietsub">Phụ đề (PĐ.)</option>
+                                    <option value="bilingual">Song Ngữ</option>
+                                    <option value="thuyetminh">Thuyết minh (TM.)</option>
+                                    <option value="longtieng">Lồng tiếng (LT.)</option>
+                                </select>
+                            </div>
+                            <div class="col-4 col-md-2">
+                                <label for="movieFormImdb" class="form-label small text-secondary">Điểm IMDb</label>
+                                <input type="number" step="0.1" min="0" max="10" id="movieFormImdb" class="form-control form-control-dark" placeholder="8.4">
+                            </div>
+                            <div class="col-4 col-md-2">
+                                <label for="movieFormTmdb" class="form-label small text-secondary">Điểm TMDb</label>
+                                <input type="number" step="0.1" min="0" max="10" id="movieFormTmdb" class="form-control form-control-dark" placeholder="8.1">
+                            </div>
+                            <div class="col-4 col-md-2 d-flex align-items-end">
+                                <div class="form-check form-switch pb-2">
+                                    <input class="form-check-input" type="checkbox" id="movieFormFeatured">
+                                    <label class="form-check-label small text-warning fw-semibold" for="movieFormFeatured">★ Hero</label>
+                                </div>
+                            </div>
+
+                            <!-- Multi-select gắn Chủ đề & Diễn viên -->
+                            <div class="col-12 col-md-6">
+                                <label class="form-label small text-secondary mb-1">Gắn Chủ đề (hiển thị ở "Bạn đang quan tâm gì?")</label>
+                                <div id="movieFormTopicsBox" class="admin-chip-picker">
+                                    <span class="small text-secondary">Đang tải chủ đề...</span>
+                                </div>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label class="form-label small text-secondary mb-1">Gắn Diễn viên (hiển thị ở Live Search)</label>
+                                <div id="movieFormActorsBox" class="admin-chip-picker">
+                                    <span class="small text-secondary">Đang tải diễn viên...</span>
+                                </div>
                             </div>
 
                             <!-- Poster URL + Preview 2:3 -->
@@ -637,6 +864,6 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="../js/config.js?v=1"></script>
     <script src="../assets/js/api.js?v=4"></script>
-    <script src="assets/js/admin.js?v=8"></script>
+    <script src="assets/js/admin.js?v=9"></script>
 </body>
 </html>

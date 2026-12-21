@@ -139,6 +139,9 @@ $router->get('/api/health', function (): void {
 // ============================================================================
 // NHÓM A: API CÔNG KHAI (PUBLIC)
 // ============================================================================
+$router->get('/api/home', fn() => PublicController::getHome());
+$router->get('/api/search/suggest', fn() => PublicController::searchSuggest());
+$router->get('/api/topics', fn() => PublicController::getTopics());
 $router->get('/api/categories', fn() => PublicController::getCategories());
 $router->get('/api/countries', fn() => PublicController::getCountries());
 $router->get('/api/movies', fn() => PublicController::getMovies());
@@ -170,8 +173,10 @@ $router->delete('/api/user/history/{movie_id}', fn(array $params) => LibraryCont
 // ============================================================================
 // NHÓM D: API QUẢN TRỊ (ADMIN PANEL)
 // ============================================================================
+$router->get('/api/admin/movies/{id}', fn(array $params) => AdminController::getMovieDetail($params['id']));
 $router->post('/api/admin/movies', fn() => AdminController::createMovie());
 $router->put('/api/admin/movies/{id}', fn(array $params) => AdminController::updateMovie($params['id']));
+$router->put('/api/admin/movies/{id}/featured', fn(array $params) => AdminController::toggleMovieFeatured($params['id']));
 $router->delete('/api/admin/movies/{id}', fn(array $params) => AdminController::deleteMovie($params['id']));
 $router->post('/api/admin/episodes', fn() => AdminController::createEpisode());
 $router->put('/api/admin/episodes/{id}', fn(array $params) => AdminController::updateEpisode($params['id']));
@@ -189,5 +194,13 @@ $router->put('/api/admin/countries/{id}', fn(array $params) => AdminController::
 $router->delete('/api/admin/countries/{id}', fn(array $params) => AdminController::deleteCountry($params['id']));
 $router->get('/api/admin/comments', fn() => AdminController::getComments());
 $router->delete('/api/admin/comments/{id}', fn(array $params) => AdminController::deleteComment($params['id']));
+$router->get('/api/admin/topics', fn() => AdminController::getTopics());
+$router->post('/api/admin/topics', fn() => AdminController::createTopic());
+$router->put('/api/admin/topics/{id}', fn(array $params) => AdminController::updateTopic($params['id']));
+$router->delete('/api/admin/topics/{id}', fn(array $params) => AdminController::deleteTopic($params['id']));
+$router->get('/api/admin/actors', fn() => AdminController::getActors());
+$router->post('/api/admin/actors', fn() => AdminController::createActor());
+$router->put('/api/admin/actors/{id}', fn(array $params) => AdminController::updateActor($params['id']));
+$router->delete('/api/admin/actors/{id}', fn(array $params) => AdminController::deleteActor($params['id']));
 
 $router->dispatch();

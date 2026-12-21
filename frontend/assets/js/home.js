@@ -1,5 +1,5 @@
 // ============================================================================
-// FILM ONLINE — Home Page Logic (index.html)
+// FILM ONLINE — Home Page Logic (SCR-01: Tophim-faithful Desktop & Mobile)
 // ============================================================================
 
 const homeState = {
@@ -7,6 +7,9 @@ const homeState = {
     country: '',
     search: '',
     type: '',
+    language: '',
+    topic: '',
+    sort: '',
     page: 1,
     limit: 24,
     categories: [],
@@ -14,52 +17,13 @@ const homeState = {
 
 let searchDebounceTimer = null;
 let heroLoaded = false;
-let shelvesLoaded = false;
+let homeDataLoaded = false;
+let mobileHeroTimer = null;
 
-const FEATURED_SHELVES_CONFIG = [
-    {
-        title: 'Phim Hàn Quốc mới',
-        titleClass: 'shelf-title-purple',
-        query: 'country=Hàn+Quốc&limit=7',
-        viewAllUrl: 'index.html?country=' + encodeURIComponent('Hàn Quốc'),
-    },
-    {
-        title: 'Phim Trung Quốc mới',
-        titleClass: 'shelf-title-gold',
-        query: 'country=Trung+Quốc&limit=7',
-        viewAllUrl: 'index.html?country=' + encodeURIComponent('Trung Quốc'),
-    },
-    {
-        title: 'Phim Âu Mỹ mới',
-        titleClass: 'shelf-title-blue',
-        query: 'country=Mỹ&limit=7',
-        viewAllUrl: 'index.html?country=' + encodeURIComponent('Mỹ'),
-    },
-    {
-        title: 'Phim Nhật Bản mới',
-        titleClass: 'shelf-title-rose',
-        query: 'country=Nhật+Bản&limit=7',
-        viewAllUrl: 'index.html?country=' + encodeURIComponent('Nhật Bản'),
-    },
-    {
-        title: 'Phim Việt Nam mới',
-        titleClass: 'shelf-title-emerald',
-        query: 'country=Việt+Nam&limit=7',
-        viewAllUrl: 'index.html?country=' + encodeURIComponent('Việt Nam'),
-    },
-    {
-        title: 'Phim Bộ mới',
-        titleClass: 'shelf-title-red',
-        query: 'type=series&limit=7',
-        viewAllUrl: 'index.html?type=series',
-    },
-    {
-        title: 'Phim Lẻ mới',
-        titleClass: 'shelf-title-gold',
-        query: 'type=single&limit=7',
-        viewAllUrl: 'index.html?type=single',
-    },
-];
+function resolveImgUrl(url, fallback) {
+    const raw = url || fallback;
+    return typeof normalizeImageUrl === 'function' ? normalizeImageUrl(raw) : raw;
+}
 
 function shouldShowHeroSlider() {
     return (
@@ -67,6 +31,9 @@ function shouldShowHeroSlider() {
         !homeState.country &&
         !homeState.search &&
         !homeState.type &&
+        !homeState.language &&
+        !homeState.topic &&
+        !homeState.sort &&
         homeState.page === 1
     );
 }
@@ -89,14 +56,45 @@ function updateHeroVisibility() {
 }
 
 /**
+ * Định dạng badge ngôn ngữ/tập chuẩn Tophim: PĐ. Full, PĐ. 6, TM. 10, Sắp chiếu
+ */
+function formatAudioEpisodeBadge(movie) {
+    if (movie.status === 'upcoming') {
+        return { text: 'Sắp chiếu', isUpcoming: true };
+    }
+    const prefix =
+        movie.language_type === 'thuyetminh'
+            ? 'TM.'
+            : movie.language_type === 'longtieng'
+              ? 'LT.'
+              : 'PĐ.';
+    if (movie.type === 'series') {
+        const ep = Number(movie.latest_episode || 1);
+        const text = movie.status === 'completed' ? `${prefix} ${ep}/${ep}` : `${prefix} ${ep}`;
+        return { text, isUpcoming: false };
+    }
+    return { text: `${prefix} Full`, isUpcoming: false };
+}
+
+function formatDurationShort(sec) {
+    const total = Math.max(0, Math.floor(Number(sec) || 0));
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    if (h > 0) return `${h}h ${m}m`;
+    return `${m}m`;
+}
+
+/**
  * Gắn điều khiển nút mũi tên trái/phải cho 1 thanh trượt phim ngang
  */
 function bindShelfSlider(sliderBox) {
-    if (!sliderBox) return;
+    if (!sliderBox || sliderBox.dataset.sliderBound === '1') return;
     const track = sliderBox.querySelector('.shelf-track');
     const prevBtn = sliderBox.querySelector('.shelf-nav-btn.prev');
     const nextBtn = sliderBox.querySelector('.shelf-nav-btn.next');
     if (!track || !prevBtn || !nextBtn) return;
+
+    sliderBox.dataset.sliderBound = '1';
 
     const updateButtons = () => {
         const maxScroll = track.scrollWidth - track.clientWidth;
@@ -122,178 +120,243 @@ function bindShelfSlider(sliderBox) {
     track.addEventListener('scroll', updateButtons, { passive: true });
     window.addEventListener('resize', updateButtons);
     requestAnimationFrame(updateButtons);
-    setTimeout(updateButtons, 250);
+    setTimeout(updateButtons, 280);
 }
 
 /**
- * Nạp Hero Banner Slider phong cách điện ảnh (Tophim / Netflix) kèm thanh thumbnail góc phải dưới
+ * Nạp toàn bộ 16 khối Trang chủ (SCR-01) bằng 1 request duy nhất GET /api/home
  */
-async function loadHeroSlider() {
+async function loadHomeScr01() {
+    const regionalContainer = document.getElementById('regionalShelvesList');
+    if (homeDataLoaded) return;
+
+    try {
+        const res = await apiRequest('/home', 'GET', null, false, { redirectOn401: false });
+        const data = res.data || {};
+        homeDataLoaded = true;
+
+        // Cập nhật tổng số phim ở Footer
+        const totalEl = document.getElementById('footerTotalMoviesNum');
+        if (totalEl && data.total_movies != null) {
+            totalEl.textContent = Number(data.total_movies).toLocaleString('vi-VN');
+        }
+
+        // BLK-01: Hero Slider (Desktop 100vh + Mobile Coverflow 3D)
+        renderHeroSection(data.hero || []);
+
+        // BLK-02: Bạn đang quan tâm gì? (5 thẻ chủ đề)
+        renderTopicsSection(data.topics || { total: 0, items: [] });
+
+        // BLK-03: Xem Tiếp (chỉ Member)
+        renderContinueWatchingSection(data.continue_watching || []);
+
+        // BLK-04..06: 3 kệ Quốc gia 2 cột (16:9)
+        renderRegionalShelves(data.regional_shelves || []);
+
+        // BLK-07: Cộng đồng — Bình luận mới + 3 cột BXH
+        renderCommunitySection(data.community || {});
+
+        // BLK-08: Phim Song Ngữ
+        renderPosterShelfSection('bilingualSection', 'bilingualTrack', data.bilingual_movies || [], {
+            showBilingualBadge: true,
+        });
+
+        // BLK-09: Phim Mới Cập Nhật
+        renderPosterShelfSection('recentlyUpdatedSection', 'recentlyUpdatedTrack', data.recently_updated || []);
+
+        // BLK-10: Top 10 phim bộ hôm nay
+        renderTop10Section('top10SeriesSection', 'top10SeriesTrack', data.top10_series || []);
+
+        // BLK-11: Kệ biên tập Kinh Dị
+        renderPosterShelfSection('editorialHorrorSection', 'editorialHorrorTrack', data.editorial_horror || []);
+
+        // BLK-12: Phim Bộ
+        renderPosterShelfSection('latestSeriesSection', 'latestSeriesTrack', data.latest_series || []);
+
+        // BLK-13: Phim Điện Ảnh Mới Coóng
+        renderPosterShelfSection('cinemaMoviesSection', 'cinemaMoviesTrack', data.cinema_movies || []);
+
+        // BLK-14: Top 10 phim lẻ hôm nay
+        renderTop10Section('top10SingleSection', 'top10SingleTrack', data.top10_single || []);
+
+        // BLK-15: Thế giới Anime (Interactive Mini-Spotlight + 13 thumbnails)
+        renderAnimeSpotlight(data.anime_spotlight || []);
+    } catch (err) {
+        if (regionalContainer) {
+            regionalContainer.innerHTML = `
+                <div class="alert alert-danger bg-dark text-danger border-danger">
+                    Không thể tải dữ liệu trang chủ: ${escapeHtml(err.message)}
+                </div>
+            `;
+        }
+    }
+}
+
+/**
+ * BLK-01: Render Hero Slider Desktop (100vh + 9 thumbnails) & Mobile (Coverflow 3D)
+ */
+function renderHeroSection(featured) {
     const section = document.getElementById('heroSliderSection');
     const carouselEl = document.getElementById('heroCarousel');
     const inner = document.getElementById('heroCarouselInner');
     const thumbsBar = document.getElementById('heroThumbsBar');
-    if (!section || !carouselEl || !inner || !thumbsBar) return;
+    if (!section || !carouselEl || !inner || !thumbsBar || featured.length === 0) return;
 
-    try {
-        const res = await apiRequest('/movies?page=1&limit=6', 'GET', null, false, {
-            redirectOn401: false,
-        });
-        const featured = Array.isArray(res.data?.items) ? res.data.items.slice(0, 6) : [];
-        if (featured.length === 0) return;
+    inner.innerHTML = featured
+        .map((movie, idx) => {
+            const backdrop = escapeHtml(
+                resolveImgUrl(
+                    movie.backdrop_url || movie.poster_url,
+                    'https://placehold.co/1280x720/1f1f1f/808080?text=Film+Online'
+                )
+            );
+            const watchUrl = `watch.html?slug=${encodeURIComponent(movie.slug)}`;
+            const typeLabel = movie.type === 'series' ? 'Phim bộ' : 'Phim lẻ';
+            const yearText = movie.release_year || 'N/A';
+            const statusText =
+                movie.status === 'upcoming'
+                    ? 'Sắp chiếu'
+                    : movie.type === 'series'
+                      ? `Tập ${movie.latest_episode || 1}`
+                      : 'Hoàn tất';
+            const tmdbHtml = movie.tmdb_rating
+                ? `<span class="hero-pill-tmdb">TMDb ${Number(movie.tmdb_rating).toFixed(1)}</span>`
+                : '';
+            const origTitle = movie.original_title && movie.original_title !== movie.title
+                ? movie.original_title
+                : movie.category_name || 'Phim nổi bật';
+            const favActive = movie.is_favorited ? 'is-fav' : '';
+            const favIcon = movie.is_favorited ? '♥' : '♡';
 
-        inner.innerHTML = featured
-            .map((movie, idx) => {
-                const backdrop = escapeHtml(
-                    movie.backdrop_url ||
-                        movie.poster_url ||
-                        'https://placehold.co/1280x720/1f1f1f/808080?text=Film+Online'
-                );
-                const watchUrl = `watch.html?slug=${encodeURIComponent(movie.slug)}`;
-                const typeLabel = movie.type === 'series' ? 'Phim bộ' : 'Phim lẻ';
-                const yearText = movie.release_year ? movie.release_year : 'N/A';
-
-                return `
-                    <div class="carousel-item ${idx === 0 ? 'active' : ''}">
-                        <div class="hero-slide">
-                            <div class="hero-backdrop" style="background-image: url('${backdrop}');"></div>
-                            <div class="hero-overlay"></div>
-                            <div class="container hero-content">
-                                <div class="col-12 col-lg-7 col-xl-6">
-                                    <h2 class="hero-title text-white mb-2">${escapeHtml(movie.title)}</h2>
-                                    <div class="hero-subtitle mb-3">
-                                        ${escapeHtml(movie.category_name || 'Phim nổi bật')}
-                                    </div>
-                                    <div class="hero-meta-badges mb-3">
-                                        <span class="hero-pill-hd">FHD</span>
-                                        <span class="hero-pill-glass">${yearText}</span>
-                                        <span class="hero-pill-glass ${movie.type === 'series' ? 'badge-type-series' : 'badge-type-single'}">${typeLabel}</span>
-                                        <span class="hero-pill-glass">👁 ${Number(movie.views || 0).toLocaleString('vi-VN')}</span>
-                                    </div>
-                                    <p class="hero-desc mb-4">
-                                        ${escapeHtml(movie.description || 'Khám phá bộ phim hấp dẫn với chất lượng hình ảnh sắc nét trên Film Online.')}
-                                    </p>
-                                    <div class="hero-actions">
-                                        <a href="${watchUrl}" class="hero-play-btn" title="Xem phim ngay" aria-label="Xem phim ${escapeHtml(movie.title)}">
-                                            ▶
+            return `
+                <div class="carousel-item ${idx === 0 ? 'active' : ''}">
+                    <div class="hero-slide">
+                        <div class="hero-backdrop" style="background-image: url('${backdrop}');"></div>
+                        <div class="hero-overlay"></div>
+                        <div class="container hero-content">
+                            <div class="col-12 col-lg-7 col-xl-6">
+                                <h2 class="hero-title text-white mb-1">${escapeHtml(movie.title)}</h2>
+                                <div class="hero-subtitle mb-3">${escapeHtml(origTitle)}</div>
+                                <div class="hero-meta-badges mb-3">
+                                    <span class="hero-pill-hd">FHD</span>
+                                    <span class="hero-pill-glass">${yearText}</span>
+                                    <span class="hero-pill-glass ${movie.type === 'series' ? 'badge-type-series' : 'badge-type-single'}">${typeLabel}</span>
+                                    <span class="hero-pill-glass">${statusText}</span>
+                                    ${tmdbHtml}
+                                </div>
+                                <p class="hero-desc mb-4">
+                                    ${escapeHtml(movie.description || 'Khám phá bộ phim hấp dẫn với chất lượng hình ảnh sắc nét trên Film Online.')}
+                                </p>
+                                <div class="hero-actions">
+                                    <a href="${watchUrl}" class="hero-play-btn" title="Xem phim ngay" aria-label="Xem phim ${escapeHtml(movie.title)}">
+                                        &#9654;
+                                    </a>
+                                    <div class="hero-action-pill">
+                                        <button
+                                            type="button"
+                                            class="hero-icon-btn btn-hero-fav ${favActive}"
+                                            data-movie-id="${movie.id}"
+                                            title="Thêm vào yêu thích"
+                                            aria-label="Yêu thích"
+                                        >
+                                            ${favIcon}
+                                        </button>
+                                        <span class="hero-action-divider"></span>
+                                        <a
+                                            href="${watchUrl}"
+                                            class="hero-icon-btn"
+                                            title="Chi tiết phim"
+                                            aria-label="Chi tiết phim"
+                                        >
+                                            &#9432;
                                         </a>
-                                        <div class="hero-action-pill">
-                                            <button
-                                                type="button"
-                                                class="hero-icon-btn btn-hero-fav"
-                                                data-movie-id="${movie.id}"
-                                                title="Thêm vào yêu thích"
-                                                aria-label="Yêu thích"
-                                            >
-                                                ♡
-                                            </button>
-                                            <span class="hero-action-divider"></span>
-                                            <a
-                                                href="${watchUrl}"
-                                                class="hero-icon-btn"
-                                                title="Chi tiết phim"
-                                                aria-label="Chi tiết phim"
-                                            >
-                                                ⓘ
-                                            </a>
-                                        </div>
                                     </div>
                                 </div>
                             </div>
                         </div>
                     </div>
-                `;
-            })
-            .join('');
+                </div>
+            `;
+        })
+        .join('');
 
-        // Thanh thumbnail ở góc phải dưới
-        thumbsBar.innerHTML = featured
-            .map((movie, idx) => {
-                const thumb = escapeHtml(
-                    movie.backdrop_url ||
-                        movie.poster_url ||
-                        'https://placehold.co/160x90/1f1f1f/808080?text=Film'
-                );
-                return `
-                    <button
-                        type="button"
-                        class="hero-thumb-btn ${idx === 0 ? 'active' : ''}"
-                        data-slide-index="${idx}"
-                        title="${escapeHtml(movie.title)}"
-                        aria-label="Chuyển tới ${escapeHtml(movie.title)}"
-                    >
-                        <img src="${thumb}" alt="${escapeHtml(movie.title)}">
-                    </button>
-                `;
-            })
-            .join('');
+    thumbsBar.innerHTML = featured
+        .map((movie, idx) => {
+            const thumb = escapeHtml(
+                resolveImgUrl(
+                    movie.backdrop_url || movie.poster_url,
+                    'https://placehold.co/160x90/1f1f1f/808080?text=Film'
+                )
+            );
+            return `
+                <button
+                    type="button"
+                    class="hero-thumb-btn ${idx === 0 ? 'active' : ''}"
+                    data-slide-index="${idx}"
+                    title="${escapeHtml(movie.title)}"
+                    aria-label="Chuyển tới ${escapeHtml(movie.title)}"
+                >
+                    <img src="${thumb}" alt="${escapeHtml(movie.title)}">
+                </button>
+            `;
+        })
+        .join('');
 
-        const bsCarousel = window.bootstrap
-            ? bootstrap.Carousel.getOrCreateInstance(carouselEl, { interval: 6000, ride: 'carousel' })
-            : null;
+    const bsCarousel = window.bootstrap
+        ? bootstrap.Carousel.getOrCreateInstance(carouselEl, { interval: 6000, ride: 'carousel' })
+        : null;
 
-        // Bấm thumbnail để chuyển slide
-        thumbsBar.querySelectorAll('.hero-thumb-btn').forEach((btn) => {
-            btn.addEventListener('click', () => {
-                const index = Number(btn.getAttribute('data-slide-index'));
-                if (bsCarousel && !Number.isNaN(index)) {
-                    bsCarousel.to(index);
-                }
-            });
+    thumbsBar.querySelectorAll('.hero-thumb-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const index = Number(btn.getAttribute('data-slide-index'));
+            if (bsCarousel && !Number.isNaN(index)) {
+                bsCarousel.to(index);
+            }
         });
+    });
 
-        // Đồng bộ trạng thái active trên thumbnail khi carousel tự chuyển slide
-        carouselEl.addEventListener('slide.bs.carousel', (event) => {
-            const nextIdx = event.to;
-            thumbsBar.querySelectorAll('.hero-thumb-btn').forEach((btn, i) => {
-                btn.classList.toggle('active', i === nextIdx);
-            });
+    carouselEl.addEventListener('slide.bs.carousel', (event) => {
+        const nextIdx = event.to;
+        thumbsBar.querySelectorAll('.hero-thumb-btn').forEach((btn, i) => {
+            btn.classList.toggle('active', i === nextIdx);
         });
+    });
 
-        // Xử lý nút Yêu thích nhanh ngay trên Hero Slider
-        inner.querySelectorAll('.btn-hero-fav').forEach((btn) => {
-            btn.addEventListener('click', async () => {
-                if (!isLoggedIn()) {
-                    showToast('Vui lòng đăng nhập để thêm phim vào yêu thích', 'error');
-                    setTimeout(() => {
-                        window.location.href = `login.html?redirect=${encodeURIComponent(window.location.href)}`;
-                    }, 700);
-                    return;
-                }
-                const movieId = btn.getAttribute('data-movie-id');
-                if (!movieId) return;
-                try {
-                    await apiRequest(`/user/favorites/${movieId}`, 'POST');
+    inner.querySelectorAll('.btn-hero-fav').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+            if (!isLoggedIn()) {
+                showToast('Vui lòng đăng nhập để thêm phim vào yêu thích', 'error');
+                setTimeout(() => {
+                    window.location.href = `login.html?redirect=${encodeURIComponent(window.location.href)}`;
+                }, 700);
+                return;
+            }
+            const movieId = btn.getAttribute('data-movie-id');
+            if (!movieId) return;
+            try {
+                await apiRequest(`/user/favorites/${movieId}`, 'POST');
+                btn.classList.add('is-fav');
+                btn.textContent = '♥';
+                showToast('Đã thêm phim vào danh sách yêu thích!');
+            } catch (err) {
+                if (err.status === 409) {
                     btn.classList.add('is-fav');
                     btn.textContent = '♥';
-                    showToast('Đã thêm phim vào danh sách yêu thích!');
-                } catch (err) {
-                    if (err.status === 409) {
-                        btn.classList.add('is-fav');
-                        btn.textContent = '♥';
-                        showToast('Phim này đã có trong danh sách yêu thích của bạn');
-                    } else {
-                        showToast(err.message, 'error');
-                    }
+                    showToast('Phim này đã có trong danh sách yêu thích của bạn');
+                } else {
+                    showToast(err.message, 'error');
                 }
-            });
+            }
         });
+    });
 
-        // Render thêm Hero Slider dạng Coverflow 3D dành riêng cho thiết bị di động (< 768px)
-        renderMobileHeroSlider(featured);
-
-        heroLoaded = true;
-        updateHeroVisibility();
-    } catch {
-        section.classList.add('d-none');
-    }
+    renderMobileHeroSlider(featured);
+    heroLoaded = true;
+    updateHeroVisibility();
 }
 
-let mobileHeroTimer = null;
-
 /**
- * Hero Slider dạng Coverflow Poster 3D dành riêng cho di động (< 768px) giống Tophim
- * Không ảnh hưởng tới Hero Slider trên máy tính (>= 768px)
+ * BLK-01 Mobile (< 768px): Coverflow Poster 3D + 3 pill lọc nhanh (Đề xuất / Phim Bộ / Phim Lẻ)
  */
 function renderMobileHeroSlider(featured) {
     const container = document.getElementById('heroMobileSlider');
@@ -302,15 +365,10 @@ function renderMobileHeroSlider(featured) {
     const total = featured.length;
     let activeIdx = 0;
 
-    const resolveImg = (url, fallback) => {
-        const raw = url || fallback;
-        return typeof normalizeImageUrl === 'function' ? normalizeImageUrl(raw) : raw;
-    };
-
     const cardsHtml = featured
         .map((movie, idx) => {
             const poster = escapeHtml(
-                resolveImg(
+                resolveImgUrl(
                     movie.poster_url || movie.backdrop_url,
                     'https://placehold.co/320x480/1f1f1f/808080?text=Film+Online'
                 )
@@ -341,6 +399,11 @@ function renderMobileHeroSlider(featured) {
         <div class="hero-mobile-bg" id="heroMobileBg"></div>
         <div class="hero-mobile-bg-fade"></div>
         <div class="hero-mobile-inner">
+            <div class="hero-mobile-quick-pills">
+                <a href="index.html" class="hero-mobile-qpill is-active">Đề xuất</a>
+                <a href="index.html?type=series" class="hero-mobile-qpill">Phim Bộ</a>
+                <a href="index.html?type=single" class="hero-mobile-qpill">Phim Lẻ</a>
+            </div>
             <div class="hero-mobile-stage" id="heroMobileStage">
                 ${cardsHtml}
             </div>
@@ -381,14 +444,18 @@ function renderMobileHeroSlider(featured) {
     const updateView = (nextIdx) => {
         activeIdx = ((nextIdx % total) + total) % total;
         const movie = featured[activeIdx];
-        const bgUrl = resolveImg(
+        const bgUrl = resolveImgUrl(
             movie.backdrop_url || movie.poster_url,
             'https://placehold.co/720x1080/141414/555555?text=Film+Online'
         );
         const watchUrl = `watch.html?slug=${encodeURIComponent(movie.slug)}`;
-        const typeLabel = movie.type === 'series' ? 'Phim bộ' : 'Phim lẻ';
-        const typeBadgeClass = movie.type === 'series' ? 'badge-type-series' : 'badge-type-single';
-        const yearText = movie.release_year ? movie.release_year : 'N/A';
+        const statusText =
+            movie.type === 'series'
+                ? movie.status === 'completed'
+                    ? `Hoàn tất (${movie.latest_episode || 1}/${movie.latest_episode || 1})`
+                    : `Tập ${movie.latest_episode || 1}`
+                : 'Full';
+        const yearText = movie.release_year || 'N/A';
 
         if (bgEl) {
             bgEl.style.backgroundImage = `url('${bgUrl.replace(/'/g, "\\'")}')`;
@@ -397,17 +464,11 @@ function renderMobileHeroSlider(featured) {
         cardEls.forEach((card, idx) => {
             const offset = getCircularOffset(idx, activeIdx);
             card.classList.remove('is-active', 'is-prev', 'is-next', 'is-far-prev', 'is-far-next');
-            if (offset === 0) {
-                card.classList.add('is-active');
-            } else if (offset === -1) {
-                card.classList.add('is-prev');
-            } else if (offset === 1) {
-                card.classList.add('is-next');
-            } else if (offset < -1) {
-                card.classList.add('is-far-prev');
-            } else {
-                card.classList.add('is-far-next');
-            }
+            if (offset === 0) card.classList.add('is-active');
+            else if (offset === -1) card.classList.add('is-prev');
+            else if (offset === 1) card.classList.add('is-next');
+            else if (offset < -1) card.classList.add('is-far-prev');
+            else card.classList.add('is-far-next');
         });
 
         dotEls.forEach((dot, idx) => {
@@ -416,17 +477,18 @@ function renderMobileHeroSlider(featured) {
 
         if (titleEl) titleEl.textContent = movie.title || '';
         if (subtitleEl) {
-            const subParts = [movie.category_name, movie.country].filter(Boolean);
-            subtitleEl.textContent = subParts.length > 0 ? subParts.join(' • ') : 'Phim nổi bật';
+            subtitleEl.textContent =
+                movie.original_title && movie.original_title !== movie.title
+                    ? movie.original_title
+                    : [movie.category_name, movie.country].filter(Boolean).join(' • ') || 'Phim nổi bật';
         }
         if (playBtn) playBtn.href = watchUrl;
         if (infoBtn) infoBtn.href = watchUrl;
         if (metaEl) {
             metaEl.innerHTML = `
-                <span class="hero-pill-hd">FHD</span>
                 <span class="hero-pill-glass">${yearText}</span>
-                <span class="hero-pill-glass ${typeBadgeClass}">${typeLabel}</span>
-                <span class="hero-pill-glass">&#128065; ${Number(movie.views || 0).toLocaleString('vi-VN')}</span>
+                <span class="hero-pill-hd">FHD</span>
+                <span class="hero-pill-glass">${escapeHtml(statusText)}</span>
             `;
         }
         if (descEl) {
@@ -445,7 +507,6 @@ function renderMobileHeroSlider(featured) {
         }, 5500);
     };
 
-    // Chạm vào card giữa để xem phim; chạm vào card hai bên để trượt ra giữa
     cardEls.forEach((card) => {
         card.addEventListener('click', () => {
             const idx = Number(card.getAttribute('data-idx'));
@@ -459,7 +520,6 @@ function renderMobileHeroSlider(featured) {
         });
     });
 
-    // Bấm dot indicator để chuyển slide
     dotEls.forEach((dot) => {
         dot.addEventListener('click', () => {
             const idx = Number(dot.getAttribute('data-idx'));
@@ -470,7 +530,6 @@ function renderMobileHeroSlider(featured) {
         });
     });
 
-    // Vuốt ngang bằng ngón tay trên mobile (touch swipe)
     let touchStartX = 0;
     let touchStartY = 0;
     if (stageEl) {
@@ -483,7 +542,6 @@ function renderMobileHeroSlider(featured) {
             },
             { passive: true }
         );
-
         stageEl.addEventListener(
             'touchend',
             (e) => {
@@ -503,60 +561,82 @@ function renderMobileHeroSlider(featured) {
     restartAutoPlay();
 }
 
-function syncUrlQuery() {
-    const params = new URLSearchParams();
-    if (homeState.category) params.set('category', homeState.category);
-    if (homeState.country) params.set('country', homeState.country);
-    if (homeState.search) params.set('search', homeState.search);
-    if (homeState.type) params.set('type', homeState.type);
-    if (homeState.page > 1) params.set('page', String(homeState.page));
+/**
+ * BLK-02: Bạn đang quan tâm gì? (5 thẻ màu gradient + ô thứ 6 "+16 chủ đề" trên Mobile)
+ */
+function renderTopicsSection(topicsData) {
+    const section = document.getElementById('topicsSection');
+    const grid = document.getElementById('topicsGrid');
+    const items = Array.isArray(topicsData?.items) ? topicsData.items : [];
+    const total = Number(topicsData?.total || items.length);
+    if (!section || !grid || items.length === 0) return;
 
-    const queryString = params.toString();
-    const newUrl = queryString ? `index.html?${queryString}` : 'index.html';
-    window.history.replaceState({}, '', newUrl);
+    const extraCount = Math.max(0, total - items.length);
+    const cardsHtml = items
+        .map(
+            (t) => `
+                <a href="index.html?topic=${encodeURIComponent(t.slug)}" class="topic-card" style="background: ${escapeHtml(t.bg_gradient)};">
+                    <h3 class="topic-card-title">${escapeHtml(t.name)}</h3>
+                    <span class="topic-card-cta">Xem chủ đề &rsaquo;</span>
+                </a>
+            `
+        )
+        .join('');
+
+    const moreTileHtml = `
+        <a href="index.html?sort=updated_at" class="topic-card topic-card-more d-flex d-md-none">
+            <h3 class="topic-card-title">+ ${extraCount > 0 ? extraCount : 16} chủ đề</h3>
+            <span class="topic-card-cta">Khám phá &rsaquo;</span>
+        </a>
+    `;
+
+    grid.innerHTML = cardsHtml + moreTileHtml;
+    section.classList.remove('d-none');
 }
 
 /**
- * Nạp khu vực "Xem Tiếp" dạng slide ngang (tối đa 12 phim, chỉ gọi khi đã đăng nhập)
+ * BLK-03: Xem Tiếp (chỉ Member, tối đa 12 phim, có nút xóa nhanh ×)
  */
-async function loadContinueWatching() {
+function renderContinueWatchingSection(historyList) {
     const section = document.getElementById('continueWatchingSection');
     const track = document.getElementById('continueWatchingTrack');
-    if (!section || !track || !isLoggedIn()) return;
+    if (!section || !track || !isLoggedIn() || !Array.isArray(historyList) || historyList.length === 0) {
+        if (section) section.classList.add('d-none');
+        return;
+    }
 
-    try {
-        const res = await apiRequest('/user/history', 'GET', null, false, { redirectOn401: false });
-        const historyList = Array.isArray(res.data) ? res.data : [];
+    section.classList.remove('d-none');
+    track.innerHTML = historyList
+        .slice(0, 12)
+        .map((item) => {
+            const percent =
+                item.duration_seconds > 0
+                    ? Math.min(100, Math.round((item.progress_seconds / item.duration_seconds) * 100))
+                    : 0;
+            const watchUrl = `watch.html?slug=${encodeURIComponent(item.slug)}&ep=${encodeURIComponent(
+                item.episode_number
+            )}&t=${encodeURIComponent(item.progress_seconds)}`;
+            const poster = escapeHtml(
+                resolveImgUrl(item.poster_url, 'https://placehold.co/300x450/1f1f1f/808080?text=No+Poster')
+            );
+            const isSeries = item.type === 'series';
+            const typeLabel = isSeries ? 'Phim bộ' : 'Phim lẻ';
+            const badgeClass = isSeries ? 'badge-type-series' : 'badge-type-single';
+            const timeText = `${formatDurationShort(item.progress_seconds)} / ${formatDurationShort(item.duration_seconds)}`;
+            const metaLine = isSeries
+                ? `Tập ${escapeHtml(item.episode_number)} &bull; ${timeText}`
+                : timeText;
 
-        if (historyList.length === 0) {
-            section.classList.add('d-none');
-            return;
-        }
-
-        section.classList.remove('d-none');
-        track.innerHTML = historyList
-            .slice(0, 12)
-            .map((item) => {
-                const percent =
-                    item.duration_seconds > 0
-                        ? Math.min(100, Math.round((item.progress_seconds / item.duration_seconds) * 100))
-                        : 0;
-                const watchUrl = `watch.html?slug=${encodeURIComponent(item.slug)}&ep=${encodeURIComponent(
-                    item.episode_number
-                )}&t=${encodeURIComponent(item.progress_seconds)}`;
-                const poster = escapeHtml(
-                    item.poster_url || 'https://placehold.co/300x450/1f1f1f/808080?text=No+Poster'
-                );
-                const isSeries = item.type === 'series';
-                const typeLabel = isSeries ? 'Phim bộ' : 'Phim lẻ';
-                const badgeClass = isSeries ? 'badge-type-series' : 'badge-type-single';
-                const timeText = `${formatTime(item.progress_seconds)} / ${formatTime(item.duration_seconds)}`;
-                const metaLine = isSeries
-                    ? `Tập ${escapeHtml(item.episode_number)} &middot; ${timeText}`
-                    : timeText;
-
-                return `
-                    <a href="${watchUrl}" class="shelf-poster-card">
+            return `
+                <div class="shelf-poster-card cw-card-wrap" data-cw-movie-id="${item.movie_id}">
+                    <button
+                        type="button"
+                        class="card-corner-remove btn-remove-cw"
+                        data-movie-id="${item.movie_id}"
+                        title="Xóa khỏi danh sách"
+                        aria-label="Xóa khỏi danh sách"
+                    >&times;</button>
+                    <a href="${watchUrl}" class="text-decoration-none text-reset d-flex flex-column">
                         <div class="shelf-poster-thumb">
                             <img src="${poster}" alt="${escapeHtml(item.title)}" loading="lazy">
                             <div class="catalog-badge-bottom">
@@ -568,223 +648,489 @@ async function loadContinueWatching() {
                             <div class="shelf-progress-mini-fill" style="width: ${percent}%"></div>
                         </div>
                         <div class="shelf-card-meta-center">${metaLine}</div>
-                        <div class="shelf-card-title-center" title="${escapeHtml(item.title)}">
-                            ${escapeHtml(item.title)}
-                        </div>
+                        <div class="shelf-card-title-center" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</div>
+                        ${
+                            item.original_title && item.original_title !== item.title
+                                ? `<div class="shelf-card-sub-center">${escapeHtml(item.original_title)}</div>`
+                                : ''
+                        }
                     </a>
-                `;
-            })
-            .join('');
+                </div>
+            `;
+        })
+        .join('');
 
-        bindShelfSlider(section.querySelector('.shelf-slider-box'));
-    } catch {
-        section.classList.add('d-none');
-    }
+    track.querySelectorAll('.btn-remove-cw').forEach((btn) => {
+        btn.addEventListener('click', async (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const movieId = btn.getAttribute('data-movie-id');
+            if (!movieId) return;
+            try {
+                await apiRequest(`/user/history/${movieId}`, 'DELETE');
+                const card = btn.closest('.cw-card-wrap');
+                if (card) card.remove();
+                if (track.querySelectorAll('.cw-card-wrap').length === 0) {
+                    section.classList.add('d-none');
+                }
+                showToast('Đã xóa phim khỏi danh sách Xem tiếp');
+            } catch (err) {
+                showToast(err.message || 'Không thể xóa mục này', 'error');
+            }
+        });
+    });
+
+    bindShelfSlider(section.querySelector('.shelf-slider-box'));
 }
 
 /**
- * Render 1 vùng Top 10 (Phim bộ hoặc Phim lẻ) theo lượt xem cao nhất
+ * BLK-04..06: 3 kệ Quốc gia 2 cột (Ảnh ngang 16:9)
  */
-async function loadTop10Row(type, sectionId, trackId) {
+function renderRegionalShelves(shelves) {
+    const container = document.getElementById('regionalShelvesList');
+    if (!container) return;
+
+    const validShelves = shelves.filter((s) => Array.isArray(s.items) && s.items.length > 0);
+    if (validShelves.length === 0) {
+        container.innerHTML = '';
+        return;
+    }
+
+    container.innerHTML = `<div class="regional-shelves-card">${validShelves
+        .map((shelf) => {
+            const viewAllUrl = `index.html?country=${encodeURIComponent(shelf.country)}`;
+            const cardsHtml = shelf.items
+                .map((movie) => {
+                    const thumb = escapeHtml(
+                        resolveImgUrl(
+                            movie.backdrop_url || movie.poster_url,
+                            'https://placehold.co/640x360/1f1f1f/808080?text=No+Image'
+                        )
+                    );
+                    const watchUrl = `watch.html?slug=${encodeURIComponent(movie.slug)}`;
+                    const badge = formatAudioEpisodeBadge(movie);
+                    const sub =
+                        movie.original_title && movie.original_title !== movie.title
+                            ? movie.original_title
+                            : [movie.category_name, movie.release_year].filter(Boolean).join(' • ');
+
+                    return `
+                        <a href="${watchUrl}" class="shelf-landscape-card">
+                            <div class="shelf-landscape-thumb">
+                                <img src="${thumb}" alt="${escapeHtml(movie.title)}" loading="lazy">
+                                <div class="shelf-landscape-badges">
+                                    <span class="${badge.isUpcoming ? 'badge-upcoming-pill' : 'catalog-pill-dark'}">${escapeHtml(badge.text)}</span>
+                                </div>
+                            </div>
+                            <div class="shelf-landscape-title" title="${escapeHtml(movie.title)}">${escapeHtml(movie.title)}</div>
+                            <div class="shelf-landscape-sub">${escapeHtml(sub)}</div>
+                        </a>
+                    `;
+                })
+                .join('');
+
+            return `
+                <section class="shelf-section regional-shelf-item">
+                    <div class="shelf-split">
+                        <div class="shelf-sidebar">
+                            <h2 class="shelf-split-title ${escapeHtml(shelf.title_class || 'shelf-title-gold')}">${escapeHtml(shelf.title)}</h2>
+                            <a href="${viewAllUrl}" class="shelf-view-all">Xem toàn bộ &rsaquo;</a>
+                        </div>
+                        <div class="shelf-slider-box">
+                            <button type="button" class="shelf-nav-btn prev is-hidden" aria-label="Lướt trái">&lsaquo;</button>
+                            <div class="shelf-track">${cardsHtml}</div>
+                            <button type="button" class="shelf-nav-btn next" aria-label="Lướt phải">&rsaquo;</button>
+                        </div>
+                    </div>
+                </section>
+            `;
+        })
+        .join('')}</div>`;
+
+    container.querySelectorAll('.shelf-slider-box').forEach((box) => bindShelfSlider(box));
+}
+
+/**
+ * BLK-07: Bảng Cộng Đồng — BÌNH LUẬN MỚI + 3 cột BXH (Sôi Nổi Nhất / Yêu Thích Nhất / Thể Loại Hot)
+ */
+function renderCommunitySection(community) {
+    const section = document.getElementById('communitySection');
+    const cmtTrack = document.getElementById('recentCommentsTrack');
+    const trendList = document.getElementById('rankTrendingList');
+    const favList = document.getElementById('rankFavoritedList');
+    const catList = document.getElementById('rankHotCatsList');
+    if (!section || !cmtTrack) return;
+
+    const comments = Array.isArray(community.recent_comments) ? community.recent_comments : [];
+    const trending = Array.isArray(community.trending_movies) ? community.trending_movies : [];
+    const favorited = Array.isArray(community.top_favorited_movies) ? community.top_favorited_movies : [];
+    const hotCats = Array.isArray(community.hot_categories) ? community.hot_categories : [];
+
+    if (comments.length === 0 && trending.length === 0) return;
+
+    cmtTrack.innerHTML = comments
+        .map((c) => {
+            const bg = escapeHtml(
+                resolveImgUrl(c.movie?.backdrop_url || c.movie?.poster_url, 'https://placehold.co/400x220/1a1a1a/555')
+            );
+            const miniPoster = escapeHtml(
+                resolveImgUrl(c.movie?.poster_url, 'https://placehold.co/80x120/1a1a1a/555')
+            );
+            const avatar = escapeHtml(resolveAvatarUrl(c.user?.avatar_url));
+            const isAdmin = c.user?.role === 'admin';
+            const watchUrl = `watch.html?slug=${encodeURIComponent(c.movie?.slug || '')}#commentsSection`;
+
+            return `
+                <a href="${watchUrl}" class="community-cmt-card">
+                    <div class="community-cmt-bg" style="background-image: url('${bg}');"></div>
+                    <div class="community-cmt-body">
+                        <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+                            <div class="d-flex align-items-center gap-2 min-w-0">
+                                <img src="${avatar}" alt="${escapeHtml(c.user?.username || 'User')}" class="community-cmt-avatar" onerror="this.src='${DEFAULT_AVATAR_SVG}'">
+                                <div class="min-w-0">
+                                    <div class="d-flex align-items-center gap-1">
+                                        <span class="community-cmt-user">${escapeHtml(c.user?.username || 'Thành viên')}</span>
+                                        ${isAdmin ? '<span class="badge-admin-mini">ADMIN</span>' : ''}
+                                    </div>
+                                    <div class="community-cmt-movie">${escapeHtml(c.movie?.title || '')}</div>
+                                </div>
+                            </div>
+                            <img src="${miniPoster}" alt="${escapeHtml(c.movie?.title || '')}" class="community-cmt-poster" loading="lazy">
+                        </div>
+                        <p class="community-cmt-text">${escapeHtml(c.content || '')}</p>
+                        <div class="community-cmt-stats">
+                            <span>&#9825; 0</span>
+                            <span>&middot;</span>
+                            <span>&#128172; 0</span>
+                        </div>
+                    </div>
+                </a>
+            `;
+        })
+        .join('');
+
+    const btnPrev = document.getElementById('btnCmtPrev');
+    const btnNext = document.getElementById('btnCmtNext');
+    if (btnPrev && btnNext) {
+        btnPrev.onclick = () => cmtTrack.scrollBy({ left: -340, behavior: 'smooth' });
+        btnNext.onclick = () => cmtTrack.scrollBy({ left: 340, behavior: 'smooth' });
+    }
+
+    const renderRankMovieItem = (m, i) => {
+        const poster = escapeHtml(
+            resolveImgUrl(m.poster_url, 'https://placehold.co/60x90/1f1f1f/808080?text=F')
+        );
+        return `
+            <li>
+                <a href="watch.html?slug=${encodeURIComponent(m.slug)}" class="rank-movie-link">
+                    <span class="rank-idx">${i + 1}.</span>
+                    <span class="rank-trend-up" aria-hidden="true">&#8599;</span>
+                    <img src="${poster}" alt="${escapeHtml(m.title)}" class="rank-mini-poster" loading="lazy">
+                    <span class="rank-name">${escapeHtml(m.title)}</span>
+                </a>
+            </li>
+        `;
+    };
+
+    if (trendList) {
+        trendList.innerHTML = trending.map(renderRankMovieItem).join('');
+    }
+
+    if (favList) {
+        favList.innerHTML = favorited.map(renderRankMovieItem).join('');
+    }
+
+    if (catList) {
+        catList.innerHTML = hotCats
+            .map(
+                (cat, i) => `
+                    <a href="index.html?category=${encodeURIComponent(cat.slug)}" class="rank-cat-pill">
+                        <span class="rank-cat-num">${i + 1}.</span>
+                        <span>${escapeHtml(cat.name)}</span>
+                    </a>
+                `
+            )
+            .join('');
+    }
+
+    section.classList.remove('d-none');
+}
+
+/**
+ * Render kệ Poster dọc 2:3 dùng chung cho BLK-08 (Song Ngữ), BLK-09, BLK-11, BLK-12, BLK-13
+ */
+function renderPosterShelfSection(sectionId, trackId, items, options = {}) {
     const section = document.getElementById(sectionId);
     const track = document.getElementById(trackId);
-    if (!section || !track) return;
+    if (!section || !track || !Array.isArray(items) || items.length === 0) return;
 
-    try {
-        const res = await apiRequest(
-            `/movies?type=${encodeURIComponent(type)}&sort=views&limit=10`,
-            'GET',
-            null,
-            false,
-            { redirectOn401: false }
+    const showBilingualBadge = Boolean(options.showBilingualBadge);
+
+    track.innerHTML = items
+        .map((movie) => {
+            const poster = escapeHtml(
+                resolveImgUrl(movie.poster_url, 'https://placehold.co/300x450/1f1f1f/808080?text=No+Poster')
+            );
+            const watchUrl = `watch.html?slug=${encodeURIComponent(movie.slug)}`;
+            const badge = formatAudioEpisodeBadge(movie);
+            const orig =
+                movie.original_title && movie.original_title !== movie.title
+                    ? movie.original_title
+                    : [movie.category_name, movie.release_year].filter(Boolean).join(' • ');
+
+            return `
+                <a href="${watchUrl}" class="shelf-poster-card">
+                    <div class="shelf-poster-thumb">
+                        <img src="${poster}" alt="${escapeHtml(movie.title)}" loading="lazy">
+                        ${
+                            showBilingualBadge || movie.language_type === 'bilingual'
+                                ? `<span class="badge-bilingual-top">
+                                       <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l6 6"/><path d="M4 14l6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="M22 22l-5-10-5 10"/><path d="M14 18h6"/></svg>
+                                       <span>Song Ngữ</span>
+                                   </span>`
+                                : ''
+                        }
+                        <div class="catalog-badge-bottom">
+                            <span class="${badge.isUpcoming ? 'badge-upcoming-pill' : 'catalog-pill-dark'}">${escapeHtml(badge.text)}</span>
+                        </div>
+                    </div>
+                    <div class="shelf-card-title-left mt-2" title="${escapeHtml(movie.title)}">${escapeHtml(movie.title)}</div>
+                    <div class="shelf-card-sub-left">${escapeHtml(orig)}</div>
+                </a>
+            `;
+        })
+        .join('');
+
+    section.classList.remove('d-none');
+    bindShelfSlider(section.querySelector('.shelf-slider-box'));
+}
+
+/**
+ * BLK-10 & BLK-14: Top 10 phim bộ / phim lẻ hôm nay (vát góc xen kẽ + số vàng in nghiêng)
+ */
+function renderTop10Section(sectionId, trackId, items) {
+    const section = document.getElementById(sectionId);
+    const track = document.getElementById(trackId);
+    if (!section || !track || !Array.isArray(items) || items.length === 0) return;
+
+    track.innerHTML = items
+        .slice(0, 10)
+        .map((movie, idx) => {
+            const rank = idx + 1;
+            const slantClass = rank % 2 === 1 ? 'top10-slant-right' : 'top10-slant-left';
+            const poster = escapeHtml(
+                resolveImgUrl(movie.poster_url, 'https://placehold.co/300x450/1f1f1f/808080?text=No+Poster')
+            );
+            const watchUrl = `watch.html?slug=${encodeURIComponent(movie.slug)}`;
+            const badge = formatAudioEpisodeBadge(movie);
+            const statusText = movie.status === 'ongoing' ? 'Đang phát' : 'Hoàn tất';
+            const orig =
+                movie.original_title && movie.original_title !== movie.title
+                    ? movie.original_title
+                    : movie.category_name || 'Phim nổi bật';
+
+            return `
+                <a href="${watchUrl}" class="top10-card">
+                    <div class="top10-poster-box ${slantClass}">
+                        <img src="${poster}" alt="${escapeHtml(movie.title)}" loading="lazy">
+                        <div class="catalog-badge-bottom">
+                            <span class="${badge.isUpcoming ? 'badge-upcoming-pill' : 'catalog-pill-dark'}">${escapeHtml(badge.text)}</span>
+                        </div>
+                    </div>
+                    <div class="top10-info-row">
+                        <div class="top10-rank-num">${rank}</div>
+                        <div class="top10-meta-col">
+                            <div class="top10-title" title="${escapeHtml(movie.title)}">${escapeHtml(movie.title)}</div>
+                            <div class="top10-sub">${escapeHtml(orig)}</div>
+                            <div class="top10-meta">FHD &bull; ${statusText}</div>
+                        </div>
+                    </div>
+                </a>
+            `;
+        })
+        .join('');
+
+    section.classList.remove('d-none');
+    bindShelfSlider(section.querySelector('.shelf-slider-box'));
+}
+
+/**
+ * BLK-15: Thế giới Anime — Interactive Mini-Spotlight + 13 clickable thumbnails
+ */
+function renderAnimeSpotlight(items) {
+    const section = document.getElementById('animeSpotlightSection');
+    const box = document.getElementById('animeSpotlightBox');
+    if (!section || !box || !Array.isArray(items) || items.length === 0) return;
+
+    const list = items.slice(0, 13);
+    let activeIdx = 0;
+
+    const thumbsHtml = list
+        .map((m, idx) => {
+            const poster = escapeHtml(
+                resolveImgUrl(m.poster_url, 'https://placehold.co/120x180/1f1f1f/808080?text=Anime')
+            );
+            return `
+                <button
+                    type="button"
+                    class="anime-thumb-btn ${idx === 0 ? 'is-active' : ''}"
+                    data-anime-idx="${idx}"
+                    title="${escapeHtml(m.title)}"
+                >
+                    <img src="${poster}" alt="${escapeHtml(m.title)}" loading="lazy">
+                </button>
+            `;
+        })
+        .join('');
+
+    box.innerHTML = `
+        <a href="#" class="anime-stage" id="animeStageLink">
+            <div class="anime-stage-bg" id="animeStageBg"></div>
+            <div class="anime-stage-fade"></div>
+            <div class="anime-stage-content">
+                <h3 class="anime-stage-title" id="animeStageTitle"></h3>
+                <div class="anime-stage-orig" id="animeStageOrig"></div>
+                <div class="anime-stage-badges" id="animeStageBadges"></div>
+                <div class="anime-stage-genres" id="animeStageGenres"></div>
+                <p class="anime-stage-desc" id="animeStageDesc"></p>
+            </div>
+        </a>
+        <div class="anime-thumbs-strip" id="animeThumbsStrip">${thumbsHtml}</div>
+    `;
+
+    const stageLink = box.querySelector('#animeStageLink');
+    const bgEl = box.querySelector('#animeStageBg');
+    const titleEl = box.querySelector('#animeStageTitle');
+    const origEl = box.querySelector('#animeStageOrig');
+    const badgesEl = box.querySelector('#animeStageBadges');
+    const genresEl = box.querySelector('#animeStageGenres');
+    const descEl = box.querySelector('#animeStageDesc');
+    const thumbBtns = Array.from(box.querySelectorAll('.anime-thumb-btn'));
+
+    const setActive = (idx) => {
+        activeIdx = idx;
+        const m = list[idx];
+        const bgUrl = resolveImgUrl(
+            m.backdrop_url || m.poster_url,
+            'https://placehold.co/1280x720/1a1a1a/555'
         );
-        const items = Array.isArray(res.data?.items) ? res.data.items.slice(0, 10) : [];
-        if (items.length === 0) {
-            section.classList.add('d-none');
-            return;
-        }
-
-        const typeLabel = type === 'series' ? 'Phim bộ' : 'Phim lẻ';
-        const badgeTypeClass = type === 'series' ? 'badge-type-series' : 'badge-type-single';
-
-        track.innerHTML = items
-            .map((movie, idx) => {
-                const rank = idx + 1;
-                const poster = escapeHtml(
-                    movie.poster_url || 'https://placehold.co/300x450/1f1f1f/808080?text=No+Poster'
-                );
-                const watchUrl = `watch.html?slug=${encodeURIComponent(movie.slug)}`;
-                const subText = [movie.category_name, movie.country].filter(Boolean).join(' • ');
-                const yearText = movie.release_year ? movie.release_year : 'FHD';
-
-                return `
-                    <a href="${watchUrl}" class="top10-card">
-                        <div class="top10-poster-frame">
-                            <img src="${poster}" alt="${escapeHtml(movie.title)}" loading="lazy">
-                            <div class="catalog-badge-bottom">
-                                <span class="catalog-pill-dark">FHD</span>
-                                <span class="catalog-pill-green ${badgeTypeClass}">${typeLabel}</span>
-                            </div>
-                        </div>
-                        <div class="top10-info-row">
-                            <span class="top10-rank-num">${rank}</span>
-                            <div class="top10-text-col">
-                                <div class="top10-title" title="${escapeHtml(movie.title)}">
-                                    ${escapeHtml(movie.title)}
-                                </div>
-                                <div class="top10-sub">${escapeHtml(subText)}</div>
-                                <div class="top10-meta">
-                                    ${yearText} &bull; 👁 ${Number(movie.views || 0).toLocaleString('vi-VN')}
-                                </div>
-                            </div>
-                        </div>
-                    </a>
-                `;
-            })
-            .join('');
-
-        section.classList.remove('d-none');
-        bindShelfSlider(section.querySelector('.shelf-slider-box'));
-    } catch {
-        section.classList.add('d-none');
-    }
-}
-
-/**
- * Nạp 2 vùng Top 10 Phim bộ & Top 10 Phim lẻ xem nhiều nhất
- */
-function loadTop10Shelves() {
-    loadTop10Row('series', 'top10SeriesSection', 'top10SeriesTrack');
-    loadTop10Row('single', 'top10SingleSection', 'top10SingleTrack');
-}
-
-/**
- * Nạp các vùng phim dạng slide ngang chia 2 cột (Quốc gia / Loại phim, tối đa 7 phim/vùng)
- */
-async function loadFeaturedShelves() {
-    const container = document.getElementById('featuredShelvesList');
-    if (!container || shelvesLoaded) return;
-
-    try {
-        const results = await Promise.all(
-            FEATURED_SHELVES_CONFIG.map(async (shelf) => {
-                try {
-                    const res = await apiRequest(`/movies?${shelf.query}`, 'GET', null, false, {
-                        redirectOn401: false,
-                    });
-                    return { ...shelf, items: res.data?.items || [] };
-                } catch {
-                    return { ...shelf, items: [] };
+        const watchUrl = `watch.html?slug=${encodeURIComponent(m.slug)}`;
+        if (stageLink) stageLink.href = watchUrl;
+        if (bgEl) bgEl.style.backgroundImage = `url('${bgUrl.replace(/'/g, "\\'")}')`;
+        if (titleEl) titleEl.textContent = m.title || '';
+        if (origEl) origEl.textContent = m.original_title || m.country || 'Anime';
+        if (badgesEl) {
+            badgesEl.innerHTML = `
+                ${
+                    m.imdb_rating
+                        ? `<span class="split-rating-pill"><span class="split-rating-key is-imdb">IMDb</span><span class="split-rating-val">${Number(m.imdb_rating).toFixed(1)}</span></span>`
+                        : ''
                 }
-            })
-        );
-
-        const nonEmpty = results.filter((s) => s.items.length > 0);
-        if (nonEmpty.length === 0) {
-            container.innerHTML = '';
-            return;
+                ${
+                    m.tmdb_rating
+                        ? `<span class="split-rating-pill"><span class="split-rating-key is-tmdb">TMDb</span><span class="split-rating-val">${Number(m.tmdb_rating).toFixed(1)}</span></span>`
+                        : ''
+                }
+                <span class="hero-pill-glass">${m.release_year || '2026'}</span>
+            `;
+        }
+        if (genresEl) {
+            const tags = [m.category_name || 'Hoạt hình', m.country || 'Nhật Bản'].filter(Boolean);
+            genresEl.innerHTML = tags
+                .map((tag) => `<span class="anime-genre-chip">${escapeHtml(tag)}</span>`)
+                .join('');
+        }
+        if (descEl) {
+            descEl.textContent =
+                m.description || 'Bộ anime đặc sắc với đồ họa mãn nhãn và cốt truyện đầy cảm xúc.';
         }
 
-        container.innerHTML = nonEmpty
-            .map((shelf) => {
-                const cardsHtml = shelf.items
-                    .slice(0, 7)
-                    .map((movie) => {
-                        const thumb = escapeHtml(
-                            movie.backdrop_url ||
-                                movie.poster_url ||
-                                'https://placehold.co/640x360/1f1f1f/808080?text=Film+Online'
-                        );
-                        const watchUrl = `watch.html?slug=${encodeURIComponent(movie.slug)}`;
-                        const typeLabel = movie.type === 'series' ? 'Phim bộ' : 'Phim lẻ';
-                        const badgeTypeClass = movie.type === 'series' ? 'badge-type-series' : 'badge-type-single';
-                        const subText = [movie.category_name, movie.release_year]
-                            .filter(Boolean)
-                            .join(' • ');
+        thumbBtns.forEach((btn, i) => btn.classList.toggle('is-active', i === idx));
+    };
 
-                        return `
-                            <a href="${watchUrl}" class="shelf-landscape-card">
-                                <div class="shelf-landscape-thumb">
-                                    <img src="${thumb}" alt="${escapeHtml(movie.title)}" loading="lazy">
-                                    <div class="shelf-landscape-badges">
-                                        <span class="catalog-pill-dark">FHD</span>
-                                        <span class="catalog-pill-green ${badgeTypeClass}">${typeLabel}</span>
-                                    </div>
-                                </div>
-                                <div class="shelf-landscape-title" title="${escapeHtml(movie.title)}">
-                                    ${escapeHtml(movie.title)}
-                                </div>
-                                <div class="shelf-landscape-sub">${escapeHtml(subText)}</div>
-                            </a>
-                        `;
-                    })
-                    .join('');
+    thumbBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const i = Number(btn.getAttribute('data-anime-idx'));
+            if (!Number.isNaN(i)) setActive(i);
+        });
+    });
 
-                return `
-                    <section class="shelf-section">
-                        <div class="shelf-split">
-                            <div class="shelf-sidebar">
-                                <h2 class="shelf-split-title ${shelf.titleClass}">${escapeHtml(shelf.title)}</h2>
-                                <a href="${shelf.viewAllUrl}" class="shelf-view-all">
-                                    Xem toàn bộ &rsaquo;
-                                </a>
-                            </div>
-                            <div class="shelf-slider-box">
-                                <button type="button" class="shelf-nav-btn prev is-hidden" aria-label="Lướt trái">&lsaquo;</button>
-                                <div class="shelf-track">${cardsHtml}</div>
-                                <button type="button" class="shelf-nav-btn next" aria-label="Lướt phải">&rsaquo;</button>
-                            </div>
-                        </div>
-                    </section>
-                `;
-            })
-            .join('');
+    setActive(0);
+    section.classList.remove('d-none');
+}
 
-        container.querySelectorAll('.shelf-slider-box').forEach((box) => bindShelfSlider(box));
-        shelvesLoaded = true;
-    } catch {
-        container.innerHTML = '';
+// ============================================================================
+// CHẾ ĐỘ DANH MỤC / TÌM KIẾM / XEM TOÀN BỘ (Catalog 8-col Grid + Pagination)
+// ============================================================================
+
+function syncUrlQuery() {
+    const params = new URLSearchParams();
+    if (homeState.category) params.set('category', homeState.category);
+    if (homeState.country) params.set('country', homeState.country);
+    if (homeState.search) params.set('search', homeState.search);
+    if (homeState.type) params.set('type', homeState.type);
+    if (homeState.language) params.set('language', homeState.language);
+    if (homeState.topic) params.set('topic', homeState.topic);
+    if (homeState.sort) params.set('sort', homeState.sort);
+    if (homeState.page > 1) params.set('page', String(homeState.page));
+
+    const queryString = params.toString();
+    const newUrl = queryString ? `index.html?${queryString}` : 'index.html';
+    window.history.replaceState({}, '', newUrl);
+}
+
+function updateActiveFilterBadge() {
+    const countEl = document.getElementById('activeFilterCount');
+    if (!countEl) return;
+    const count =
+        (homeState.category ? 1 : 0) +
+        (homeState.country ? 1 : 0) +
+        (homeState.type ? 1 : 0) +
+        (homeState.language ? 1 : 0) +
+        (homeState.topic ? 1 : 0) +
+        (homeState.search ? 1 : 0);
+    countEl.textContent = String(count);
+    countEl.classList.toggle('d-none', count === 0);
+}
+
+function resetAllFilters() {
+    homeState.category = '';
+    homeState.country = '';
+    homeState.search = '';
+    homeState.type = '';
+    homeState.language = '';
+    homeState.topic = '';
+    homeState.sort = '';
+    homeState.page = 1;
+
+    const searchInput = document.getElementById('navbarSearchInput');
+    if (searchInput) searchInput.value = '';
+    const countrySelect = document.getElementById('countryFilterSelect');
+    if (countrySelect) countrySelect.value = '';
+
+    updateTypeFilterUI();
+    renderCategoryFilterButtons();
+    updateActiveFilterBadge();
+    syncUrlQuery();
+    updateHeroVisibility();
+    if (!homeDataLoaded) {
+        loadHomeScr01();
     }
 }
 
-/**
- * Nạp danh sách thể loại lên thanh lọc
- */
-async function loadCategoryFilters() {
-    const bar = document.getElementById('categoryFilterBar');
-    if (!bar) return;
-
-    try {
-        const res = await apiRequest('/categories', 'GET', null, false, { redirectOn401: false });
-        homeState.categories = Array.isArray(res.data) ? res.data : [];
-        renderCategoryFilterBar();
-    } catch {
-        // Giữ nguyên nút "Tất cả thể loại" nếu lỗi
-    }
-}
-
-function renderCategoryFilterBar() {
+function renderCategoryFilterButtons() {
     const bar = document.getElementById('categoryFilterBar');
     if (!bar) return;
 
     const allBtn = `
-        <button
-            type="button"
-            class="btn btn-sm ${homeState.category === '' ? 'btn-netflix' : 'btn-dark-subtle'}"
-            data-category=""
-        >
+        <button type="button" class="btn btn-sm ${homeState.category === '' ? 'btn-netflix' : 'btn-dark-subtle'}" data-category="">
             Tất cả thể loại
         </button>
     `;
-
     const catBtns = homeState.categories
         .map(
             (cat) => `
-                <button
-                    type="button"
-                    class="btn btn-sm ${homeState.category === cat.slug ? 'btn-netflix' : 'btn-dark-subtle'}"
-                    data-category="${escapeHtml(cat.slug)}"
-                >
+                <button type="button" class="btn btn-sm ${homeState.category === cat.slug ? 'btn-netflix' : 'btn-dark-subtle'}" data-category="${escapeHtml(cat.slug)}">
                     ${escapeHtml(cat.name)}
                 </button>
             `
@@ -792,56 +1138,44 @@ function renderCategoryFilterBar() {
         .join('');
 
     bar.innerHTML = allBtn + catBtns;
-
     bar.querySelectorAll('button[data-category]').forEach((btn) => {
         btn.addEventListener('click', () => {
             homeState.category = btn.getAttribute('data-category') || '';
             homeState.page = 1;
-            renderCategoryFilterBar();
+            renderCategoryFilterButtons();
             syncUrlQuery();
             loadMovies();
         });
     });
 }
 
-function updateActiveFilterBadge() {
-    const badge = document.getElementById('activeFilterCount');
-    if (!badge) return;
-
-    let count = 0;
-    if (homeState.category) count++;
-    if (homeState.country) count++;
-    if (homeState.type) count++;
-    if (homeState.search) count++;
-
-    badge.textContent = String(count);
-    badge.classList.toggle('d-none', count === 0);
+async function loadCategoryFilters() {
+    try {
+        const res = await apiRequest('/categories', 'GET', null, false, { redirectOn401: false });
+        homeState.categories = Array.isArray(res.data) ? res.data : [];
+        renderCategoryFilterButtons();
+    } catch {
+        // giữ nguyên
+    }
 }
 
 async function loadCountryFilterSelect() {
     const select = document.getElementById('countryFilterSelect');
     if (!select) return;
-
     try {
         const res = await apiRequest('/countries', 'GET', null, false, { redirectOn401: false });
         const countries = Array.isArray(res.data) ? res.data : [];
         select.innerHTML = [
             '<option value="">Tất cả quốc gia</option>',
             ...countries.map(
-                (c) =>
-                    `<option value="${escapeHtml(c)}" ${
-                        homeState.country === c ? 'selected' : ''
-                    }>${escapeHtml(c)}</option>`
+                (c) => `<option value="${escapeHtml(c)}" ${homeState.country === c ? 'selected' : ''}>${escapeHtml(c)}</option>`
             ),
         ].join('');
     } catch {
-        // giữ nguyên option mặc định
+        // giữ nguyên
     }
 }
 
-/**
- * Nạp lưới danh sách phim 8 cột tối giản kèm phân trang dạng pill
- */
 async function loadMovies() {
     const grid = document.getElementById('moviesGrid');
     const statusEl = document.getElementById('moviesStatus');
@@ -870,6 +1204,9 @@ async function loadMovies() {
     if (homeState.country) params.set('country', homeState.country);
     if (homeState.search) params.set('search', homeState.search);
     if (homeState.type) params.set('type', homeState.type);
+    if (homeState.language) params.set('language', homeState.language);
+    if (homeState.topic) params.set('topic', homeState.topic);
+    if (homeState.sort) params.set('sort', homeState.sort);
 
     try {
         const res = await apiRequest(`/movies?${params.toString()}`, 'GET', null, false, {
@@ -881,6 +1218,10 @@ async function loadMovies() {
         if (titleEl) {
             if (homeState.search) {
                 titleEl.textContent = `Kết quả tìm kiếm: "${homeState.search}"`;
+            } else if (homeState.language === 'bilingual') {
+                titleEl.textContent = 'Phim Song Ngữ';
+            } else if (homeState.topic) {
+                titleEl.textContent = `Chủ đề: ${homeState.topic.replace(/-/g, ' ')}`;
             } else if (homeState.country) {
                 titleEl.textContent = `Phim ${homeState.country}`;
             } else if (homeState.category) {
@@ -890,6 +1231,10 @@ async function loadMovies() {
                 titleEl.textContent = 'Phim lẻ';
             } else if (homeState.type === 'series') {
                 titleEl.textContent = 'Phim bộ';
+            } else if (homeState.sort === 'updated_at') {
+                titleEl.textContent = 'Phim Mới Cập Nhật';
+            } else if (homeState.sort === 'views') {
+                titleEl.textContent = 'Phim Xem Nhiều Nhất';
             } else {
                 titleEl.textContent = 'Khám phá phim';
             }
@@ -905,9 +1250,7 @@ async function loadMovies() {
                     <div class="surface-card p-5 text-center text-secondary">
                         <p class="mb-2 fs-5 text-white">Không tìm thấy bộ phim nào phù hợp</p>
                         <p class="mb-3 small">Hãy thử từ khóa khác hoặc thay đổi bộ lọc.</p>
-                        <button type="button" class="btn btn-netflix btn-sm" id="btnResetFilters">
-                            Quay về trang chủ
-                        </button>
+                        <button type="button" class="btn btn-netflix btn-sm" id="btnResetFilters">Quay về trang chủ</button>
                     </div>
                 </div>
             `;
@@ -919,9 +1262,10 @@ async function loadMovies() {
         grid.innerHTML = items
             .map((movie) => {
                 const poster = escapeHtml(
-                    movie.poster_url || 'https://placehold.co/300x450/1f1f1f/808080?text=No+Poster'
+                    resolveImgUrl(movie.poster_url, 'https://placehold.co/300x450/1f1f1f/808080?text=No+Poster')
                 );
                 const typeLabel = movie.type === 'series' ? 'Phim bộ' : 'Phim lẻ';
+                const badgeClass = movie.type === 'series' ? 'badge-type-series' : 'badge-type-single';
                 const yearText = movie.release_year ? String(movie.release_year) : '';
                 const subText = [movie.category_name, yearText].filter(Boolean).join(' • ');
 
@@ -931,89 +1275,47 @@ async function loadMovies() {
                             <img src="${poster}" alt="${escapeHtml(movie.title)}" loading="lazy">
                             <div class="catalog-badge-bottom">
                                 <span class="catalog-pill-dark">FHD</span>
-                                <span class="catalog-pill-green ${movie.type === 'series' ? 'badge-type-series' : 'badge-type-single'}">${typeLabel}</span>
+                                <span class="catalog-pill-green ${badgeClass}">${typeLabel}</span>
                             </div>
                         </div>
-                        <div class="catalog-card-title" title="${escapeHtml(movie.title)}">
-                            ${escapeHtml(movie.title)}
-                        </div>
-                        <div class="catalog-card-sub" title="${escapeHtml(subText)}">
-                            ${escapeHtml(subText)}
-                        </div>
+                        <div class="catalog-card-title" title="${escapeHtml(movie.title)}">${escapeHtml(movie.title)}</div>
+                        <div class="catalog-card-sub">${escapeHtml(subText)}</div>
                     </a>
                 `;
             })
             .join('');
 
         renderPagination(pagination);
-    } catch (error) {
+    } catch (err) {
         grid.innerHTML = `
             <div style="grid-column: 1 / -1;">
                 <div class="alert alert-danger bg-dark text-danger border-danger">
-                    ${escapeHtml(error.message)}
+                    Không thể tải danh sách phim: ${escapeHtml(err.message)}
                 </div>
             </div>
         `;
-        renderPagination({ page: 1, total_pages: 0 });
     }
-}
-
-function resetAllFilters() {
-    homeState.category = '';
-    homeState.country = '';
-    homeState.search = '';
-    homeState.type = '';
-    homeState.page = 1;
-    const searchInput = document.getElementById('navbarSearchInput');
-    if (searchInput) searchInput.value = '';
-    const countrySelect = document.getElementById('countryFilterSelect');
-    if (countrySelect) countrySelect.value = '';
-    updateTypeFilterUI();
-    renderCategoryFilterBar();
-    updateActiveFilterBadge();
-    syncUrlQuery();
-    updateHeroVisibility();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function renderPagination(pagination) {
     const container = document.getElementById('moviesPagination');
     if (!container) return;
 
-    const { page = 1, total_pages: totalPages = 0 } = pagination;
+    const totalPages = pagination.total_pages || 0;
+    const page = pagination.page || 1;
     if (totalPages <= 1) {
         container.innerHTML = '';
         return;
     }
 
     container.innerHTML = `
-        <button
-            type="button"
-            class="catalog-page-circle"
-            id="btnPagePrev"
-            ${page <= 1 ? 'disabled' : ''}
-            aria-label="Trang trước"
-        >&lsaquo;</button>
+        <button type="button" class="catalog-page-circle" id="btnPagePrev" ${page <= 1 ? 'disabled' : ''} aria-label="Trang trước">&lsaquo;</button>
         <div class="catalog-page-pill">
             <span>Trang</span>
-            <input
-                type="number"
-                min="1"
-                max="${totalPages}"
-                value="${page}"
-                id="catalogPageInput"
-                class="catalog-page-input"
-                aria-label="Nhập số trang"
-            >
+            <input type="number" id="catalogPageInput" class="catalog-page-input" min="1" max="${totalPages}" value="${page}" aria-label="Nhập số trang">
             <span>/ ${totalPages}</span>
         </div>
-        <button
-            type="button"
-            class="catalog-page-circle"
-            id="btnPageNext"
-            ${page >= totalPages ? 'disabled' : ''}
-            aria-label="Trang sau"
-        >&rsaquo;</button>
+        <button type="button" class="catalog-page-circle" id="btnPageNext" ${page >= totalPages ? 'disabled' : ''} aria-label="Trang sau">&rsaquo;</button>
     `;
 
     const goToPage = (targetPage) => {
@@ -1053,6 +1355,9 @@ function initHomePage() {
     homeState.country = (params.get('country') || '').trim();
     homeState.search = (params.get('search') || '').trim();
     homeState.type = (params.get('type') || '').trim();
+    homeState.language = (params.get('language') || '').trim();
+    homeState.topic = (params.get('topic') || '').trim();
+    homeState.sort = (params.get('sort') || '').trim();
     homeState.page = Math.max(1, parseInt(params.get('page') || '1', 10) || 1);
 
     renderNavbar({
@@ -1066,32 +1371,26 @@ function initHomePage() {
     renderFooter();
     updateTypeFilterUI();
 
-    // Debounce 400ms cho thanh tìm kiếm
     const searchInput = document.getElementById('navbarSearchInput');
     const searchForm = document.getElementById('navbarSearchForm');
     if (searchForm) {
         searchForm.addEventListener('submit', (e) => {
             e.preventDefault();
             clearTimeout(searchDebounceTimer);
+            const dropdown = document.getElementById('liveSearchDropdown');
+            if (dropdown) dropdown.classList.add('d-none');
             homeState.search = (searchInput?.value || '').trim();
             homeState.page = 1;
             syncUrlQuery();
-            loadMovies();
-        });
-    }
-    if (searchInput) {
-        searchInput.addEventListener('input', () => {
-            clearTimeout(searchDebounceTimer);
-            searchDebounceTimer = setTimeout(() => {
-                homeState.search = searchInput.value.trim();
-                homeState.page = 1;
-                syncUrlQuery();
+            if (shouldShowHeroSlider()) {
+                updateHeroVisibility();
+                if (!homeDataLoaded) loadHomeScr01();
+            } else {
                 loadMovies();
-            }, 400);
+            }
         });
     }
 
-    // Lọc Phim lẻ / Phim bộ
     document.querySelectorAll('button[data-type-filter]').forEach((btn) => {
         btn.addEventListener('click', () => {
             homeState.type = btn.getAttribute('data-type-filter') || '';
@@ -1102,7 +1401,6 @@ function initHomePage() {
         });
     });
 
-    // Bật/tắt bảng Bộ lọc trong trang Xem toàn bộ
     const filterToggleBtn = document.getElementById('btnToggleFilterPanel');
     const filterPanel = document.getElementById('catalogFilterPanel');
     filterToggleBtn?.addEventListener('click', () => {
@@ -1111,7 +1409,6 @@ function initHomePage() {
         filterToggleBtn.setAttribute('aria-expanded', String(!isHidden));
     });
 
-    // Lọc Quốc gia trong bảng Bộ lọc
     document.getElementById('countryFilterSelect')?.addEventListener('change', (e) => {
         homeState.country = e.target.value || '';
         homeState.page = 1;
@@ -1119,22 +1416,19 @@ function initHomePage() {
         loadMovies();
     });
 
-    // Nút đặt lại bộ lọc
     document.getElementById('btnClearAllFilters')?.addEventListener('click', resetAllFilters);
 
     updateHeroVisibility();
     updateActiveFilterBadge();
-    loadHeroSlider();
-    loadContinueWatching();
-    loadTop10Shelves();
-    loadFeaturedShelves();
     loadCategoryFilters();
     loadCountryFilterSelect();
-    if (!shouldShowHeroSlider()) {
+
+    if (shouldShowHeroSlider()) {
+        loadHomeScr01();
+    } else {
         loadMovies();
     }
 
-    // Đổi nền Navbar sang tối đặc khi cuộn chuột qua Hero Slider
     const onScrollNavbar = () => {
         document.body.classList.toggle('navbar-scrolled', window.scrollY > 40);
     };

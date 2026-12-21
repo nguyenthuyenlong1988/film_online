@@ -3,14 +3,14 @@
    ============================================================================ */
 
 :root {
-    --bg-primary: #141414;
-    --bg-secondary: #1f1f1f;
-    --bg-elevated: #262626;
-    --bg-input: #2b2b2b;
+    --bg-primary: #131520;
+    --bg-secondary: #1b1e2b;
+    --bg-elevated: #242838;
+    --bg-input: #222636;
     --border-subtle: rgba(255, 255, 255, 0.1);
     --text-primary: #ffffff;
-    --text-secondary: #b3b3b3;
-    --text-muted: #808080;
+    --text-secondary: #b3b9c9;
+    --text-muted: #7f8699;
     --accent-red: #E50914;
     --accent-red-hover: #f6121d;
     --accent-red-soft: rgba(229, 9, 20, 0.16);
@@ -611,8 +611,9 @@ body.has-hero-slider.navbar-scrolled .navbar-dark-custom {
 
 .hero-slide {
     position: relative;
-    height: 100vh;
-    min-height: 580px;
+    height: clamp(430px, 52vw, 860px);
+    min-height: 430px;
+    max-height: 92vh;
     display: flex;
     align-items: flex-end;
     overflow: hidden;
@@ -650,8 +651,36 @@ body.has-hero-slider.navbar-scrolled .navbar-dark-custom {
 .hero-content {
     position: relative;
     z-index: 2;
-    padding-bottom: 4.25rem;
-    padding-top: 3rem;
+    padding-bottom: clamp(2.25rem, 4.2vw, 4.25rem);
+    padding-top: clamp(4.25rem, 6vw, 5.5rem);
+}
+
+@media (min-width: 768px) and (max-width: 1199.98px) {
+    .hero-title {
+        font-size: clamp(1.85rem, 3.2vw, 2.75rem);
+    }
+
+    .hero-desc {
+        font-size: 0.88rem;
+        -webkit-line-clamp: 2;
+        margin-bottom: 1rem !important;
+    }
+
+    .hero-play-btn {
+        width: 50px;
+        height: 50px;
+        font-size: 1.15rem;
+    }
+
+    .hero-thumbs-bar {
+        bottom: 1.5rem;
+        gap: 0.4rem;
+    }
+
+    .hero-thumb-btn {
+        width: 58px;
+        height: 34px;
+    }
 }
 
 .hero-title {
@@ -2004,4 +2033,1619 @@ body.has-hero-slider.navbar-scrolled .navbar-dark-custom {
 .hero-mobile-dot.is-active {
     width: 24px;
     background-color: #facc15;
+}
+
+
+/* ============================================================================
+   SCR-01 — TOPHIM-FAITHFUL HOMEPAGE COMPONENTS (Desktop + Mobile)
+   ============================================================================ */
+
+/* Header Live Search Dropdown + Clear Button + Notification Bell */
+.nav-search-wrap {
+    position: relative;
+}
+
+.nav-search-clear {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: transparent;
+    border: none;
+    color: rgba(255, 255, 255, 0.65);
+    font-size: 1.1rem;
+    line-height: 1;
+    padding: 0 4px;
+    cursor: pointer;
+}
+
+.nav-search-clear:hover {
+    color: #ffffff;
+}
+
+.live-search-dropdown {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    width: min(390px, 90vw);
+    max-height: 460px;
+    overflow-y: auto;
+    background-color: #1b1d24;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 12px;
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.82);
+    z-index: 1080;
+}
+
+.live-search-group-title {
+    padding: 0.55rem 0.9rem 0.35rem;
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: #facc15;
+    text-transform: uppercase;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.live-search-item {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    padding: 0.55rem 0.9rem;
+    text-decoration: none;
+    color: inherit;
+    transition: background-color 0.16s ease;
+}
+
+.live-search-item:hover {
+    background-color: rgba(255, 255, 255, 0.06);
+}
+
+.live-search-thumb {
+    width: 42px;
+    height: 60px;
+    border-radius: 6px;
+    object-fit: cover;
+    flex-shrink: 0;
+    background-color: #141414;
+}
+
+.live-search-info {
+    min-width: 0;
+    flex: 1;
+}
+
+.live-search-title {
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.live-search-sub {
+    font-size: 0.74rem;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.live-search-meta {
+    font-size: 0.72rem;
+    color: #facc15;
+    margin-top: 2px;
+}
+
+.live-search-actor {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.5rem 0.9rem;
+    text-decoration: none;
+    color: #e5e7eb;
+    font-size: 0.85rem;
+    transition: background-color 0.16s ease;
+}
+
+.live-search-actor:hover {
+    background-color: rgba(255, 255, 255, 0.06);
+    color: #ffffff;
+}
+
+.live-search-actor-avatar {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #f59e0b, #ef4444);
+    color: #111111;
+    font-weight: 800;
+    font-size: 0.78rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.live-search-footer {
+    display: block;
+    text-align: center;
+    padding: 0.6rem 0.9rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #facc15;
+    text-decoration: none;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.live-search-footer:hover {
+    background-color: rgba(250, 204, 21, 0.08);
+    color: #fde047;
+}
+
+.live-search-empty {
+    padding: 1rem;
+    text-align: center;
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+}
+
+.nav-bell-btn {
+    position: relative;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background-color: rgba(255, 255, 255, 0.08);
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.nav-bell-btn:hover {
+    background-color: rgba(255, 255, 255, 0.16);
+    border-color: rgba(255, 255, 255, 0.35);
+}
+
+.nav-bell-dot {
+    position: absolute;
+    top: 7px;
+    right: 8px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background-color: #ef4444;
+}
+
+.nav-notif-popover {
+    width: 300px;
+}
+
+/* Hero Badges + Mobile Quick Filter Pills */
+.hero-pill-tmdb {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.55rem;
+    border-radius: 6px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    background-color: #01b4e4;
+    color: #ffffff;
+}
+
+.hero-mobile-quick-pills {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+.hero-mobile-qpill {
+    padding: 0.38rem 0.95rem;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    text-decoration: none;
+    background-color: rgba(255, 255, 255, 0.12);
+    color: #e5e7eb;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.hero-mobile-qpill.is-active {
+    background-color: #ffffff;
+    color: #111111;
+    border-color: #ffffff;
+}
+
+/* BLK-02: Topics Grid (Bạn đang quan tâm gì?) — chuẩn 5 cột & bo góc chéo bất đối xứng giống Tophim */
+#topicsSection .shelf-heading {
+    font-size: 1.55rem;
+    font-weight: 800;
+}
+
+.topics-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.9rem;
+}
+
+.topic-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 0.45rem;
+    min-height: 136px;
+    padding: 1.15rem 1.25rem;
+    border-radius: 14px 44px 14px 44px;
+    text-decoration: none;
+    color: #ffffff;
+    overflow: hidden;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25);
+    transition: transform 0.22s ease, filter 0.22s ease, box-shadow 0.22s ease;
+}
+
+.topic-card:nth-child(1) {
+    background: linear-gradient(150deg, #b9366f 0%, #9b275a 100%) !important;
+}
+
+.topic-card:nth-child(2) {
+    background: linear-gradient(150deg, #2d8772 0%, #236d5c 100%) !important;
+}
+
+.topic-card:nth-child(3) {
+    background: linear-gradient(150deg, #c66e3f 0%, #a9592f 100%) !important;
+}
+
+.topic-card:nth-child(4) {
+    background: linear-gradient(150deg, #ca586d 0%, #ae4458 100%) !important;
+}
+
+.topic-card:nth-child(5) {
+    background: linear-gradient(150deg, #2b8967 0%, #226f53 100%) !important;
+}
+
+.topic-card::after {
+    content: none;
+}
+
+.topic-card:hover {
+    transform: translateY(-4px);
+    filter: brightness(1.06);
+    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.42);
+    color: #ffffff;
+}
+
+.topic-card-title {
+    font-size: 1.08rem;
+    font-weight: 800;
+    line-height: 1.28;
+    margin: 0;
+    position: relative;
+    z-index: 1;
+}
+
+.topic-card-cta {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.88);
+    position: relative;
+    z-index: 1;
+}
+
+.topic-card-more {
+    background: #232631 !important;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+/* BLK-03: Xem Tiếp card wrapper + subtitle */
+.cw-card-wrap {
+    position: relative;
+}
+
+.shelf-card-sub-center {
+    text-align: center;
+    font-size: 0.74rem;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Badges: Song Ngữ + Sắp chiếu + IMDb/TMDb */
+.badge-bilingual-top {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 3;
+    padding: 0.18rem 0.5rem;
+    border-radius: 999px;
+    background-color: #ffffff;
+    color: #111827;
+    font-size: 0.68rem;
+    font-weight: 800;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.badge-upcoming-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.18rem 0.55rem;
+    border-radius: 6px;
+    background-color: #ffffff;
+    color: #111827;
+    font-size: 0.7rem;
+    font-weight: 800;
+}
+
+.badge-imdb {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.55rem;
+    border-radius: 6px;
+    background-color: #f5c518;
+    color: #111111;
+    font-size: 0.75rem;
+    font-weight: 800;
+}
+
+.badge-tmdb {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.55rem;
+    border-radius: 6px;
+    background-color: #01b4e4;
+    color: #ffffff;
+    font-size: 0.75rem;
+    font-weight: 800;
+}
+
+/* BLK-07: Community Panel (Bình Luận Mới + 3 cột BXH) */
+.community-panel {
+    background-color: #1b1d24;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 16px;
+    overflow: hidden;
+}
+
+.community-top-band {
+    padding: 1.25rem 1.35rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.community-title {
+    font-size: 1rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    color: #ffffff;
+}
+
+.community-nav-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background-color: rgba(255, 255, 255, 0.06);
+    color: #ffffff;
+    font-size: 1.1rem;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.community-nav-btn:hover {
+    background-color: #facc15;
+    color: #111111;
+    border-color: #facc15;
+}
+
+.community-comments-track {
+    display: flex;
+    gap: 0.9rem;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: thin;
+}
+
+.community-cmt-card {
+    position: relative;
+    flex: 0 0 300px;
+    min-height: 132px;
+    border-radius: 12px;
+    overflow: hidden;
+    text-decoration: none;
+    color: inherit;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background-color: #14161c;
+    transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.community-cmt-card:hover {
+    transform: translateY(-3px);
+    border-color: rgba(250, 204, 21, 0.45);
+}
+
+.community-cmt-bg {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+    filter: blur(14px) brightness(0.32);
+    transform: scale(1.1);
+}
+
+.community-cmt-body {
+    position: relative;
+    z-index: 2;
+    padding: 0.85rem;
+}
+
+.community-cmt-avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 1.5px solid rgba(255, 255, 255, 0.35);
+    flex-shrink: 0;
+}
+
+.community-cmt-user {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.badge-admin-mini {
+    padding: 1px 5px;
+    border-radius: 4px;
+    background-color: #facc15;
+    color: #111111;
+    font-size: 0.62rem;
+    font-weight: 800;
+}
+
+.community-cmt-movie {
+    font-size: 0.72rem;
+    color: #facc15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.community-cmt-poster {
+    width: 34px;
+    height: 48px;
+    border-radius: 5px;
+    object-fit: cover;
+    flex-shrink: 0;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.community-cmt-text {
+    font-size: 0.8rem;
+    line-height: 1.45;
+    color: rgba(255, 255, 255, 0.86);
+    margin: 0;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.community-rankings-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.community-rank-col {
+    padding: 1.15rem 1.35rem;
+    border-right: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.community-rank-col:last-child {
+    border-right: none;
+}
+
+.community-rank-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.75rem;
+}
+
+.community-rank-head h3 {
+    font-size: 0.92rem;
+    font-weight: 800;
+    color: #ffffff;
+    margin: 0;
+}
+
+.community-rank-head a {
+    font-size: 0.76rem;
+    color: #facc15;
+    text-decoration: none;
+}
+
+.community-rank-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+}
+
+.community-rank-cats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.45rem 0.75rem;
+}
+
+.community-rank-list li a {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    text-decoration: none;
+    color: #d1d5db;
+    font-size: 0.82rem;
+    transition: color 0.16s ease;
+}
+
+.community-rank-list li a:hover {
+    color: #facc15;
+}
+
+.rank-idx {
+    font-weight: 800;
+    color: #facc15;
+    min-width: 18px;
+}
+
+.rank-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* BLK-08: Bilingual Panel (Phim Song Ngữ) */
+.bilingual-panel {
+    background: linear-gradient(145deg, #1b1e28 0%, #15171f 100%);
+    border: 1px solid rgba(250, 204, 21, 0.22);
+    border-radius: 16px;
+    padding: 1.35rem;
+}
+
+.bilingual-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.1rem;
+}
+
+.bilingual-sub-gold {
+    color: #facc15;
+    font-weight: 600;
+    font-size: 1.05rem;
+}
+
+.bilingual-view-all {
+    padding: 0.45rem 1.05rem;
+    border-radius: 999px;
+    background-color: #ffffff;
+    color: #111827;
+    font-size: 0.82rem;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: transform 0.2s ease;
+}
+
+.bilingual-view-all:hover {
+    transform: translateY(-1px);
+    color: #111827;
+}
+
+/* BLK-15: Thế giới Anime (Interactive Mini-Spotlight) */
+.anime-spotlight-box {
+    background-color: #1b1d24;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 16px;
+    overflow: hidden;
+}
+
+.anime-stage {
+    position: relative;
+    min-height: 310px;
+    display: flex;
+    align-items: center;
+    padding: 2rem 1.75rem 2.75rem;
+    overflow: hidden;
+}
+
+.anime-stage-bg {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center right;
+    transition: background-image 0.35s ease;
+}
+
+.anime-stage-fade {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        90deg,
+        #161820 0%,
+        rgba(22, 24, 32, 0.92) 42%,
+        rgba(22, 24, 32, 0.35) 75%,
+        rgba(22, 24, 32, 0.2) 100%
+    );
+}
+
+.anime-stage-content {
+    position: relative;
+    z-index: 2;
+    max-width: 560px;
+}
+
+.anime-stage-title {
+    font-size: 1.65rem;
+    font-weight: 800;
+    color: #ffffff;
+    margin-bottom: 0.2rem;
+}
+
+.anime-stage-orig {
+    font-size: 0.88rem;
+    color: #facc15;
+    margin-bottom: 0.75rem;
+}
+
+.anime-stage-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-bottom: 0.75rem;
+}
+
+.anime-stage-desc {
+    font-size: 0.85rem;
+    line-height: 1.55;
+    color: rgba(255, 255, 255, 0.82);
+    margin: 0;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.anime-play-btn {
+    width: 48px !important;
+    height: 48px !important;
+    font-size: 1.05rem !important;
+}
+
+.anime-thumbs-strip {
+    display: flex;
+    gap: 0.55rem;
+    overflow-x: auto;
+    padding: 0.85rem 1.25rem 1rem;
+    background-color: #14161c;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    scrollbar-width: thin;
+}
+
+.anime-thumb-btn {
+    flex: 0 0 64px;
+    height: 92px;
+    padding: 0;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 2px solid transparent;
+    background: #1f222b;
+    opacity: 0.62;
+    cursor: pointer;
+    transition: opacity 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
+}
+
+.anime-thumb-btn img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.anime-thumb-btn:hover,
+.anime-thumb-btn.is-active {
+    opacity: 1;
+    border-color: #facc15;
+    transform: translateY(-3px);
+}
+
+/* BLK-16: FYP Promo Banner (Bạn Chưa Biết Xem Gì Hôm Nay?) */
+.fyp-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+    padding: 1.85rem 2rem;
+    border-radius: 18px;
+    background: linear-gradient(125deg, #1b1e29 0%, #262119 60%, #3b2d14 100%);
+    border: 1px solid rgba(250, 204, 21, 0.28);
+}
+
+.fyp-pill-tag {
+    display: inline-block;
+    padding: 0.28rem 0.75rem;
+    border-radius: 999px;
+    background-color: rgba(250, 204, 21, 0.14);
+    border: 1px solid rgba(250, 204, 21, 0.35);
+    color: #fde047;
+    font-size: 0.76rem;
+    font-weight: 700;
+    margin-bottom: 0.7rem;
+}
+
+.fyp-title {
+    font-size: 1.55rem;
+    font-weight: 800;
+    color: #ffffff;
+    margin-bottom: 0.35rem;
+}
+
+.fyp-desc {
+    font-size: 0.88rem;
+    color: rgba(255, 255, 255, 0.78);
+    margin-bottom: 0.9rem;
+}
+
+.fyp-mood-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+}
+
+.fyp-chip {
+    padding: 0.32rem 0.75rem;
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #f3f4f6;
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.fyp-chip:hover {
+    background-color: rgba(250, 204, 21, 0.18);
+    border-color: rgba(250, 204, 21, 0.45);
+    color: #ffffff;
+}
+
+.fyp-cta-btn {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.78rem 1.45rem;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #fde047, #f59e0b);
+    color: #111111;
+    font-size: 0.92rem;
+    font-weight: 800;
+    text-decoration: none;
+    box-shadow: 0 10px 26px rgba(245, 158, 11, 0.35);
+    white-space: nowrap;
+    transition: transform 0.2s ease;
+}
+
+.fyp-cta-btn:hover {
+    transform: translateY(-2px);
+    color: #111111;
+}
+
+/* BLK-17: Footer Pills + Mobile Floating Bottom Dock */
+.footer-pill-vn {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.32rem 0.85rem;
+    border-radius: 999px;
+    background-color: rgba(229, 9, 20, 0.16);
+    border: 1px solid rgba(229, 9, 20, 0.4);
+    color: #fca5a5;
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+
+.footer-pill-count {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.32rem 0.85rem;
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #d1d5db;
+    font-size: 0.78rem;
+}
+
+.footer-link {
+    color: var(--text-secondary);
+    text-decoration: none;
+    transition: color 0.16s ease;
+}
+
+.footer-link:hover {
+    color: #facc15;
+}
+
+.mobile-bottom-dock {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: 10px;
+    z-index: 1040;
+    height: 60px;
+    padding: 6px;
+    border-radius: 999px;
+    background-color: rgba(20, 22, 29, 0.92);
+    backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.78);
+    align-items: center;
+    justify-content: space-around;
+}
+
+.mobile-dock-item {
+    flex: 1 1 0;
+    height: 100%;
+    border-radius: 999px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    color: #a1a7b3;
+    font-size: 0.68rem;
+    font-weight: 700;
+    gap: 2px;
+    transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.mobile-dock-icon {
+    font-size: 1rem;
+    line-height: 1;
+}
+
+.mobile-dock-item.is-active {
+    background: linear-gradient(135deg, #fde047, #f59e0b);
+    color: #111111;
+}
+
+/* Responsive Adjustments for SCR-01 */
+@media (max-width: 991.98px) {
+    .community-rankings-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .community-rank-col {
+        border-right: none;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .community-rank-col:last-child {
+        border-bottom: none;
+    }
+}
+
+@media (max-width: 767.98px) {
+    body {
+        padding-bottom: 82px;
+    }
+
+    .topics-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.65rem;
+    }
+
+    .topic-card {
+        min-height: 86px;
+        padding: 0.85rem 0.9rem;
+    }
+
+    .topic-card-title {
+        font-size: 0.9rem;
+    }
+
+    .bilingual-panel {
+        padding: 1rem;
+    }
+
+    .anime-stage {
+        min-height: 260px;
+        padding: 1.35rem 1.1rem 1.5rem;
+    }
+
+    .anime-stage-title {
+        font-size: 1.3rem;
+    }
+
+    .fyp-banner {
+        padding: 1.25rem;
+    }
+
+    .fyp-title {
+        font-size: 1.25rem;
+    }
+}
+
+
+/* ============================================================================
+   P0 + P1 VISUAL POLISH — 100% TOPHIM-FAITHFUL REFINEMENTS
+   ============================================================================ */
+
+/* 1. Xóa thanh cuộn native có mũi tên ◄ ► trên Windows, thay bằng thanh cuộn mảnh tối tinh tế */
+.shelf-track::-webkit-scrollbar,
+.community-comments-track::-webkit-scrollbar,
+.anime-thumbs-strip::-webkit-scrollbar {
+    height: 5px;
+    width: 5px;
+}
+
+.navbar-dark-custom .nav-link,
+.nav-member-pill,
+.brand-wordmark {
+    white-space: nowrap;
+}
+
+@media (min-width: 992px) and (max-width: 1399.98px) {
+    .nav-search-input {
+        min-width: 210px !important;
+    }
+
+    .navbar-dark-custom .nav-link {
+        padding-left: 0.55rem;
+        padding-right: 0.55rem;
+        font-size: 0.88rem;
+    }
+}
+
+.shelf-track::-webkit-scrollbar-button,
+.community-comments-track::-webkit-scrollbar-button,
+.anime-thumbs-strip::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+}
+
+.shelf-track::-webkit-scrollbar-track,
+.community-comments-track::-webkit-scrollbar-track,
+.anime-thumbs-strip::-webkit-scrollbar-track {
+    background: rgba(255, 255, 255, 0.04);
+    border-radius: 999px;
+}
+
+.shelf-track::-webkit-scrollbar-thumb,
+.community-comments-track::-webkit-scrollbar-thumb,
+.anime-thumbs-strip::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.22);
+    border-radius: 999px;
+}
+
+.shelf-track::-webkit-scrollbar-thumb:hover,
+.community-comments-track::-webkit-scrollbar-thumb:hover,
+.anime-thumbs-strip::-webkit-scrollbar-thumb:hover {
+    background: rgba(250, 204, 21, 0.55);
+}
+
+/* 2. Brand Logo (Icon tam giác Play vàng + chữ trắng) + nút Thành viên + Mobile Top Bar */
+.brand-logo-tophim {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0;
+}
+
+.brand-play-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.brand-wordmark {
+    font-size: 1.2rem;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    color: #ffffff;
+}
+
+.nav-member-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.45rem 1.05rem;
+    border-radius: 999px;
+    background-color: #ffffff;
+    color: #111827;
+    font-size: 0.84rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: transform 0.18s ease, background-color 0.18s ease;
+}
+
+.nav-member-pill:hover {
+    background-color: #facc15;
+    color: #111111;
+    transform: translateY(-1px);
+}
+
+.mobile-hdr-icon-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background-color: rgba(255, 255, 255, 0.08);
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    padding: 0;
+    cursor: pointer;
+}
+
+.mobile-hdr-avatar-link {
+    display: inline-flex;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    overflow: hidden;
+    border: 1.5px solid #22c55e;
+}
+
+.mobile-hdr-avatar {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.mobile-search-bar-wrap {
+    position: fixed;
+    top: 56px;
+    left: 0;
+    right: 0;
+    z-index: 1035;
+    background-color: rgba(18, 20, 26, 0.96);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.mobile-search-input {
+    background-color: rgba(255, 255, 255, 0.08) !important;
+    border: 1px solid rgba(255, 255, 255, 0.18) !important;
+    color: #ffffff !important;
+    border-radius: 999px !important;
+    padding-left: 1rem !important;
+}
+
+.mobile-search-submit {
+    background: linear-gradient(135deg, #fde047, #f59e0b);
+    color: #111111;
+    font-weight: 800;
+    border-radius: 999px;
+    padding: 0.35rem 1rem;
+    border: none;
+}
+
+/* 3. Mobile Hero: nút ⓘ Thông tin nền trắng đặc chữ đen giống Tophim */
+.hero-mobile-btn-info {
+    background-color: #ffffff !important;
+    border: 1px solid #ffffff !important;
+    color: #111111 !important;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+}
+
+/* 4. Bạn đang quan tâm gì?: chiều cao 138px trên Desktop + nút Tất cả chủ đề nổi bật bên dưới */
+@media (min-width: 768px) {
+    .topic-card {
+        min-height: 138px;
+        padding: 1.25rem 1.35rem;
+    }
+
+    .topic-card-title {
+        font-size: 1.12rem;
+    }
+}
+
+.topics-all-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 196px;
+    height: 50px;
+    padding: 0 1.4rem;
+    border-radius: 16px;
+    background-color: #272936;
+    border: none;
+    color: #ffffff;
+    font-size: 0.92rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.topics-all-btn:hover {
+    background-color: #323547;
+    color: #ffffff;
+    transform: translateY(-2px);
+}
+
+/* 5. Bọc 3 kệ Quốc gia trong 1 khung card tối bo góc chung */
+.regional-shelves-card {
+    background-color: #1b1d24;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 16px;
+    padding: 1.5rem 1.5rem 0.4rem;
+    margin-bottom: 2.25rem;
+}
+
+.regional-shelves-card .regional-shelf-item {
+    margin-bottom: 1.5rem;
+    padding-bottom: 1.25rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.regional-shelves-card .regional-shelf-item:last-child {
+    margin-bottom: 0;
+    padding-bottom: 0.5rem;
+    border-bottom: none;
+}
+
+/* 6. Community Panel refinements (counters, mini posters, trend arrows, pill categories) */
+.community-cmt-stats {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-top: 0.5rem;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+}
+
+.community-rank-head h3 {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.rank-movie-link {
+    display: flex !important;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.25rem 0;
+}
+
+.rank-trend-up {
+    color: #22c55e;
+    font-size: 0.85rem;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.rank-mini-poster {
+    width: 28px;
+    height: 40px;
+    border-radius: 5px;
+    object-fit: cover;
+    flex-shrink: 0;
+    background-color: #141414;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.community-cat-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+}
+
+.rank-cat-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.35rem 0.75rem;
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #e5e7eb;
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.rank-cat-pill:hover {
+    background-color: rgba(250, 204, 21, 0.16);
+    border-color: rgba(250, 204, 21, 0.45);
+    color: #fde047;
+}
+
+.rank-cat-num {
+    color: #facc15;
+    font-weight: 800;
+}
+
+.community-rank-foot {
+    margin-top: 0.85rem;
+    padding-top: 0.6rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.community-rank-foot a {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    text-decoration: none;
+}
+
+.community-rank-foot a:hover {
+    color: #facc15;
+}
+
+/* 7. Phim Song Ngữ & Kệ Poster dọc: tiêu đề căn trái + nhãn lavender 文A */
+.bilingual-sub-gold {
+    display: block;
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: #facc15;
+    line-height: 1.3;
+}
+
+.badge-bilingual-top {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    background-color: #ede9fe !important;
+    color: #3b0764 !important;
+}
+
+.shelf-card-title-left {
+    text-align: left;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.shelf-card-sub-left {
+    text-align: left;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* 8. Top 10: khóa badge trong poster, vát góc sắc nét & số vàng gradient nổi bật */
+.top10-track {
+    gap: 1.25rem !important;
+    padding-bottom: 0.75rem;
+}
+
+.top10-card {
+    flex: 0 0 235px;
+    min-width: 235px;
+}
+
+.top10-poster-box {
+    position: relative !important;
+    width: 100%;
+    aspect-ratio: 2 / 3;
+    overflow: hidden !important;
+    border-radius: 12px;
+    background-color: var(--bg-secondary);
+}
+
+.top10-poster-box .catalog-badge-bottom {
+    position: absolute;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 3;
+}
+
+.top10-slant-right {
+    clip-path: polygon(0 0, 100% 5.5%, 100% 100%, 0 100%);
+}
+
+.top10-slant-left {
+    clip-path: polygon(0 5.5%, 100% 0, 100% 100%, 0 100%);
+}
+
+.top10-rank-num {
+    font-size: 2.85rem !important;
+    font-weight: 900;
+    font-style: italic;
+    line-height: 0.95;
+    background: linear-gradient(180deg, #fef08a 0%, #f59e0b 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+/* 9. Thế giới Anime: khớp chuẩn 100% Tophim (không viền cứng, badge IMDb/TMDb tách đôi, 13 thumbnail vừa khít không thanh cuộn) */
+.anime-section-heading {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 1.55rem;
+    font-weight: 800;
+    color: #ffffff;
+    text-decoration: none;
+}
+
+.anime-section-heading:hover {
+    color: #facc15;
+}
+
+.anime-heading-circle {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    line-height: 1;
+    color: rgba(255, 255, 255, 0.8);
+}
+
+.anime-spotlight-box {
+    background: transparent;
+    border: none;
+    overflow: visible;
+}
+
+.anime-stage {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    min-height: 400px;
+    padding: 2.25rem 2.25rem 10rem;
+    border-radius: 20px;
+    border: none;
+    background-color: #1a1d2a;
+    text-decoration: none;
+    color: inherit;
+    overflow: hidden;
+}
+
+.anime-stage-bg {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 28%;
+    background-size: cover;
+    background-position: center;
+    transition: background-image 0.35s ease;
+}
+
+.anime-stage-fade {
+    position: absolute;
+    inset: 0;
+    background:
+        linear-gradient(90deg, #1a1d2a 0%, #1a1d2a 32%, rgba(26, 29, 42, 0.72) 52%, rgba(26, 29, 42, 0.08) 80%, rgba(26, 29, 42, 0.25) 100%),
+        linear-gradient(180deg, rgba(19, 21, 32, 0) 55%, var(--bg-primary) 100%);
+}
+
+.anime-stage-content {
+    position: relative;
+    z-index: 2;
+    max-width: 440px;
+}
+
+.anime-stage-title {
+    font-size: 1.75rem;
+    font-weight: 800;
+    color: #ffffff;
+    margin-bottom: 0.2rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.anime-stage-orig {
+    font-size: 0.88rem;
+    font-weight: 500;
+    color: #facc15;
+    margin-bottom: 0.85rem;
+}
+
+.split-rating-pill {
+    display: inline-flex;
+    align-items: stretch;
+    border-radius: 6px;
+    overflow: hidden;
+    font-size: 0.74rem;
+    font-weight: 800;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.split-rating-key {
+    padding: 0.18rem 0.45rem;
+}
+
+.split-rating-key.is-imdb {
+    background-color: #f5c518;
+    color: #111111;
+}
+
+.split-rating-key.is-tmdb {
+    background-color: #01b4e4;
+    color: #ffffff;
+}
+
+.split-rating-val {
+    padding: 0.18rem 0.45rem;
+    background-color: rgba(19, 21, 32, 0.85);
+    color: #ffffff;
+}
+
+.anime-stage-genres {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-bottom: 0.9rem;
+}
+
+.anime-genre-chip {
+    padding: 0.22rem 0.65rem;
+    border-radius: 6px;
+    background-color: rgba(255, 255, 255, 0.09);
+    color: #d1d5db;
+    font-size: 0.74rem;
+    font-weight: 600;
+}
+
+.anime-stage-desc {
+    font-size: 0.84rem;
+    line-height: 1.55;
+    color: rgba(255, 255, 255, 0.76);
+    margin: 0;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.anime-thumbs-strip {
+    position: relative;
+    z-index: 4;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.55rem;
+    margin: -132px 1.75rem 0;
+    padding: 18px 8px 22px;
+    background: transparent !important;
+    border-top: none;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.anime-thumbs-strip::-webkit-scrollbar {
+    display: none;
+}
+
+.anime-thumb-btn {
+    flex: 1 1 0;
+    min-width: 56px;
+    max-width: 78px;
+    aspect-ratio: 2 / 3;
+    height: auto;
+    padding: 0;
+    border-radius: 10px;
+    border: 2px solid transparent;
+    background: transparent;
+    opacity: 0.78;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.38);
+    cursor: pointer;
+    transition: opacity 0.2s ease, transform 0.22s ease, border-color 0.2s ease;
+}
+
+.anime-thumb-btn:hover {
+    opacity: 1;
+    transform: translateY(-4px);
+}
+
+.anime-thumb-btn.is-active {
+    opacity: 1;
+    border-color: #ffffff;
+    transform: translateY(-5px) scale(1.05);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.52);
+}
+
+/* 10. FYP Banner: làm dịu ánh sáng vàng góc phải */
+.fyp-banner {
+    background: linear-gradient(125deg, #181b24 0%, #1d1e24 62%, #292318 100%);
+    border: 1px solid rgba(250, 204, 21, 0.2);
+}
+
+/* 11. Footer 8 icon mạng xã hội tròn + chấm xanh kho phim */
+.footer-green-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: #22c55e;
+}
+
+.footer-socials {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.footer-social-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background-color: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #d1d5db;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    transition: background-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
+}
+
+.footer-social-btn:hover {
+    background-color: #facc15;
+    border-color: #facc15;
+    color: #111111;
+    transform: translateY(-2px);
+}
+
+/* Mobile polish */
+@media (max-width: 767.98px) {
+    .regional-shelves-card {
+        padding: 1rem 0.9rem 0.25rem;
+    }
+
+    .top10-card {
+        flex: 0 0 175px;
+        min-width: 175px;
+    }
+
+    .anime-stage {
+        min-height: 290px;
+        padding: 1.5rem 1.15rem 3.8rem;
+    }
+
+    .anime-thumbs-strip {
+        margin: -36px 0.5rem 0;
+    }
+
+    .anime-thumb-btn {
+        flex: 0 0 56px;
+        height: 80px;
+    }
+
+    .mobile-dock-svg {
+        display: block;
+    }
 }

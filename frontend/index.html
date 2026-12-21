@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Film Online — Xem phim trực tuyến chất lượng cao</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="assets/css/style.css?v=21">
+    <link rel="stylesheet" href="assets/css/style.css?v=30">
 </head>
 <body>
     <div id="navbar-container"></div>
@@ -23,9 +23,20 @@
     </section>
 
     <main class="container py-4">
-        <!-- CHẾ ĐỘ TRANG CHỦ: Các vùng phim dạng slide ngang (Xem Tiếp + Quốc gia / Loại phim) -->
+        <!-- CHẾ ĐỘ TRANG CHỦ (SCR-01): Đầy đủ 16 khối nội dung giống Tophim -->
         <div id="homeShelvesContainer">
-            <!-- Khu vực Xem Tiếp (chỉ hiển thị khi đã đăng nhập & có lịch sử) -->
+            <!-- BLK-02: Bạn đang quan tâm gì? (5 thẻ Chủ đề nổi bật + nút Tất cả chủ đề bên dưới) -->
+            <section id="topicsSection" class="shelf-section d-none">
+                <div class="shelf-header-row">
+                    <h2 class="shelf-heading">Bạn đang quan tâm gì?</h2>
+                </div>
+                <div id="topicsGrid" class="topics-grid"></div>
+                <div class="d-none d-md-block mt-3">
+                    <a href="index.html?sort=updated_at" class="topics-all-btn">Tất cả chủ đề &rsaquo;</a>
+                </div>
+            </section>
+
+            <!-- BLK-03: Khu vực Xem Tiếp (chỉ hiển thị khi đã đăng nhập & có lịch sử) -->
             <section id="continueWatchingSection" class="shelf-section d-none">
                 <div class="shelf-header-row">
                     <h2 class="shelf-heading">Xem Tiếp</h2>
@@ -38,11 +49,101 @@
                 </div>
             </section>
 
-            <!-- Top 10 Phim bộ được xem nhiều nhất -->
+            <!-- BLK-04..06: 3 kệ Quốc gia 2 cột (Hàn Quốc / Trung Quốc / Âu Mỹ) -->
+            <div id="regionalShelvesList">
+                <div class="text-center py-5 text-secondary">
+                    <div class="spinner-border text-danger" role="status"></div>
+                    <p class="mt-2 mb-0">Đang tải danh mục phim...</p>
+                </div>
+            </div>
+
+            <!-- BLK-07: Cộng đồng — BÌNH LUẬN MỚI + 3 cột BXH (Sôi Nổi Nhất / Yêu Thích Nhất / Thể Loại Hot) -->
+            <section id="communitySection" class="shelf-section d-none">
+                <div class="community-panel">
+                    <div class="community-top-band">
+                        <div class="d-flex align-items-center justify-content-between mb-3">
+                            <h2 class="community-title mb-0 d-flex align-items-center gap-2">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                                <span>BÌNH LUẬN MỚI</span>
+                            </h2>
+                            <div class="d-flex gap-2">
+                                <button type="button" class="community-nav-btn" id="btnCmtPrev" aria-label="Bình luận trước">&lsaquo;</button>
+                                <button type="button" class="community-nav-btn" id="btnCmtNext" aria-label="Bình luận sau">&rsaquo;</button>
+                            </div>
+                        </div>
+                        <div id="recentCommentsTrack" class="community-comments-track"></div>
+                    </div>
+                    <div class="community-rankings-grid">
+                        <div class="community-rank-col">
+                            <div class="community-rank-head">
+                                <h3>
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+                                    <span>Sôi Nổi Nhất</span>
+                                </h3>
+                            </div>
+                            <ol id="rankTrendingList" class="community-rank-list"></ol>
+                            <div class="community-rank-foot"><a href="index.html?sort=views">Xem thêm</a></div>
+                        </div>
+                        <div class="community-rank-col">
+                            <div class="community-rank-head">
+                                <h3>
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f43f5e" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                                    <span>Yêu Thích Nhất</span>
+                                </h3>
+                            </div>
+                            <ol id="rankFavoritedList" class="community-rank-list"></ol>
+                            <div class="community-rank-foot"><a href="index.html?sort=views">Xem thêm</a></div>
+                        </div>
+                        <div class="community-rank-col">
+                            <div class="community-rank-head">
+                                <h3>
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+                                    <span>Thể Loại Hot</span>
+                                </h3>
+                            </div>
+                            <div id="rankHotCatsList" class="community-cat-pills"></div>
+                            <div class="community-rank-foot"><a href="index.html?sort=updated_at">Xem thêm</a></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- BLK-08: Phim Song Ngữ — luyện nghe mượt hơn (Tiêu đề 2 dòng giống Tophim) -->
+            <section id="bilingualSection" class="shelf-section d-none">
+                <div class="bilingual-panel">
+                    <div class="bilingual-header">
+                        <div>
+                            <h2 class="shelf-heading mb-0">Phim Song Ngữ</h2>
+                            <div class="bilingual-sub-gold mb-2">luyện nghe mượt hơn</div>
+                            <p class="text-secondary small mb-0">Những tựa phim có hỗ trợ song ngữ, dễ xem liền mạch và hợp để vừa giải trí vừa bắt nhịp thoại tự nhiên.</p>
+                        </div>
+                        <a href="index.html?language=bilingual" class="bilingual-view-all">Xem tất cả &rsaquo;</a>
+                    </div>
+                    <div class="shelf-slider-box">
+                        <button type="button" class="shelf-nav-btn prev is-hidden" aria-label="Lướt trái">&lsaquo;</button>
+                        <div id="bilingualTrack" class="shelf-track"></div>
+                        <button type="button" class="shelf-nav-btn next" aria-label="Lướt phải">&rsaquo;</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- BLK-09: Phim Mới Cập Nhật -->
+            <section id="recentlyUpdatedSection" class="shelf-section d-none">
+                <div class="shelf-header-row">
+                    <h2 class="shelf-heading">Phim Mới Cập Nhật</h2>
+                    <a href="index.html?sort=updated_at" class="shelf-view-all text-warning">Xem tất cả</a>
+                </div>
+                <div class="shelf-slider-box">
+                    <button type="button" class="shelf-nav-btn prev is-hidden" aria-label="Lướt trái">&lsaquo;</button>
+                    <div id="recentlyUpdatedTrack" class="shelf-track"></div>
+                    <button type="button" class="shelf-nav-btn next" aria-label="Lướt phải">&rsaquo;</button>
+                </div>
+            </section>
+
+            <!-- BLK-10: Top 10 phim bộ hôm nay -->
             <section id="top10SeriesSection" class="shelf-section d-none">
                 <div class="shelf-header-row">
-                    <h2 class="shelf-heading">Top 10 phim bộ được xem nhiều nhất</h2>
-                    <a href="index.html?type=series" class="shelf-view-all">Xem toàn bộ &rsaquo;</a>
+                    <h2 class="shelf-heading">Top 10 phim bộ hôm nay</h2>
                 </div>
                 <div class="shelf-slider-box">
                     <button type="button" class="shelf-nav-btn prev is-hidden" aria-label="Lướt trái">&lsaquo;</button>
@@ -51,11 +152,49 @@
                 </div>
             </section>
 
-            <!-- Top 10 Phim lẻ được xem nhiều nhất -->
+            <!-- BLK-11: Kệ biên tập Kinh Dị -->
+            <section id="editorialHorrorSection" class="shelf-section d-none">
+                <div class="shelf-header-row">
+                    <h2 class="shelf-heading">Tôi Sợ Con Người Em Rồi Đó, Nhưng Không Bằng Sợ Ma</h2>
+                    <a href="index.html?category=kinh-di" class="shelf-view-all text-warning">Xem tất cả</a>
+                </div>
+                <div class="shelf-slider-box">
+                    <button type="button" class="shelf-nav-btn prev is-hidden" aria-label="Lướt trái">&lsaquo;</button>
+                    <div id="editorialHorrorTrack" class="shelf-track"></div>
+                    <button type="button" class="shelf-nav-btn next" aria-label="Lướt phải">&rsaquo;</button>
+                </div>
+            </section>
+
+            <!-- BLK-12: Phim Bộ -->
+            <section id="latestSeriesSection" class="shelf-section d-none">
+                <div class="shelf-header-row">
+                    <h2 class="shelf-heading">Phim Bộ</h2>
+                    <a href="index.html?type=series" class="shelf-view-all text-warning">Xem tất cả</a>
+                </div>
+                <div class="shelf-slider-box">
+                    <button type="button" class="shelf-nav-btn prev is-hidden" aria-label="Lướt trái">&lsaquo;</button>
+                    <div id="latestSeriesTrack" class="shelf-track"></div>
+                    <button type="button" class="shelf-nav-btn next" aria-label="Lướt phải">&rsaquo;</button>
+                </div>
+            </section>
+
+            <!-- BLK-13: Phim Điện Ảnh Mới Coóng -->
+            <section id="cinemaMoviesSection" class="shelf-section d-none">
+                <div class="shelf-header-row">
+                    <h2 class="shelf-heading">Phim Điện Ảnh Mới Coóng</h2>
+                    <a href="index.html?type=single" class="shelf-view-all text-warning">Xem tất cả</a>
+                </div>
+                <div class="shelf-slider-box">
+                    <button type="button" class="shelf-nav-btn prev is-hidden" aria-label="Lướt trái">&lsaquo;</button>
+                    <div id="cinemaMoviesTrack" class="shelf-track"></div>
+                    <button type="button" class="shelf-nav-btn next" aria-label="Lướt phải">&rsaquo;</button>
+                </div>
+            </section>
+
+            <!-- BLK-14: Top 10 phim lẻ hôm nay -->
             <section id="top10SingleSection" class="shelf-section d-none">
                 <div class="shelf-header-row">
-                    <h2 class="shelf-heading">Top 10 phim lẻ được xem nhiều nhất</h2>
-                    <a href="index.html?type=single" class="shelf-view-all">Xem toàn bộ &rsaquo;</a>
+                    <h2 class="shelf-heading">Top 10 phim lẻ hôm nay</h2>
                 </div>
                 <div class="shelf-slider-box">
                     <button type="button" class="shelf-nav-btn prev is-hidden" aria-label="Lướt trái">&lsaquo;</button>
@@ -64,13 +203,37 @@
                 </div>
             </section>
 
-            <!-- Các vùng phim theo Quốc gia & Loại phim (mỗi vùng tối đa 7 phim) -->
-            <div id="featuredShelvesList">
-                <div class="text-center py-5 text-secondary">
-                    <div class="spinner-border text-danger" role="status"></div>
-                    <p class="mt-2 mb-0">Đang tải danh mục phim...</p>
+            <!-- BLK-15: Thế giới Anime (Interactive Mini-Spotlight + 13 thumbnails) -->
+            <section id="animeSpotlightSection" class="shelf-section d-none">
+                <div class="shelf-header-row">
+                    <a href="index.html?category=hoat-hinh" class="anime-section-heading">
+                        <span>Thế giới Anime</span>
+                        <span class="anime-heading-circle" aria-hidden="true">&rsaquo;</span>
+                    </a>
                 </div>
-            </div>
+                <div id="animeSpotlightBox" class="anime-spotlight-box"></div>
+            </section>
+
+            <!-- BLK-16: Banner FYP "Bạn Chưa Biết Xem Gì Hôm Nay?" -->
+            <section id="fypBannerSection" class="shelf-section">
+                <div class="fyp-banner">
+                    <div class="fyp-banner-left">
+                        <span class="fyp-pill-tag">&#10024; Thuật toán gợi ý cá nhân hóa Film Online FYP</span>
+                        <h2 class="fyp-title">Bạn Chưa Biết Xem Gì Hôm Nay?</h2>
+                        <p class="fyp-desc">Chọn nhanh tâm trạng bạn đang muốn xem để khám phá ngay những tựa phim chuẩn gu nhất.</p>
+                        <div class="fyp-mood-chips">
+                            <a href="index.html?category=hai-huoc" class="fyp-chip">&#128514; Hài hước</a>
+                            <a href="index.html?category=hanh-dong" class="fyp-chip">&#128293; Nghẹt thở</a>
+                            <a href="index.html?category=tinh-cam" class="fyp-chip">&#128149; Lãng mạn</a>
+                            <a href="index.html?category=tam-ly" class="fyp-chip">&#129504; Cân não</a>
+                            <a href="index.html?sort=views" class="fyp-chip">&#11088; IMDb 8.0+</a>
+                        </div>
+                    </div>
+                    <div class="fyp-banner-right">
+                        <a href="index.html?sort=views" class="fyp-cta-btn">Khám Phá Gợi Ý Ngay &rsaquo;</a>
+                    </div>
+                </div>
+            </section>
         </div>
 
         <!-- CHẾ ĐỘ DANH MỤC / TÌM KIẾM / XEM TOÀN BỘ (Layout 8 cột tối giản giống Tophim) -->
@@ -138,7 +301,7 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="js/config.js?v=1"></script>
     <script src="assets/js/api.js?v=3"></script>
-    <script src="assets/js/auth.js?v=7"></script>
-    <script src="assets/js/home.js?v=14"></script>
+    <script src="assets/js/auth.js?v=9"></script>
+    <script src="assets/js/home.js?v=18"></script>
 </body>
 </html>
