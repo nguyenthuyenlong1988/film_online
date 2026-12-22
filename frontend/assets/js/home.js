@@ -8,11 +8,24 @@ const homeState = {
     search: '',
     type: '',
     language: '',
+    year: '',
     topic: '',
+    actor: '',
     sort: '',
     page: 1,
     limit: 24,
     categories: [],
+    countries: [],
+};
+
+// Trạng thái nháp trong bảng Bộ lọc (chỉ áp dụng khi bấm "Lọc kết quả →")
+const draftFilter = {
+    type: '',
+    country: '',
+    category: '',
+    language: '',
+    year: '',
+    sort: '',
 };
 
 let searchDebounceTimer = null;
@@ -32,7 +45,9 @@ function shouldShowHeroSlider() {
         !homeState.search &&
         !homeState.type &&
         !homeState.language &&
+        !homeState.year &&
         !homeState.topic &&
+        !homeState.actor &&
         !homeState.sort &&
         homeState.page === 1
     );
@@ -1060,7 +1075,7 @@ function renderAnimeSpotlight(items) {
 }
 
 // ============================================================================
-// CHẾ ĐỘ DANH MỤC / TÌM KIẾM / XEM TOÀN BỘ (Catalog 8-col Grid + Pagination)
+// CHẾ ĐỘ DANH MỤC / TÌM KIẾM / XEM TOÀN BỘ (SCR-02 — Chuẩn 100% Tophim)
 // ============================================================================
 
 function syncUrlQuery() {
@@ -1070,7 +1085,9 @@ function syncUrlQuery() {
     if (homeState.search) params.set('search', homeState.search);
     if (homeState.type) params.set('type', homeState.type);
     if (homeState.language) params.set('language', homeState.language);
+    if (homeState.year) params.set('year', homeState.year);
     if (homeState.topic) params.set('topic', homeState.topic);
+    if (homeState.actor) params.set('actor', homeState.actor);
     if (homeState.sort) params.set('sort', homeState.sort);
     if (homeState.page > 1) params.set('page', String(homeState.page));
 
@@ -1079,18 +1096,126 @@ function syncUrlQuery() {
     window.history.replaceState({}, '', newUrl);
 }
 
+function syncDraftFromState() {
+    draftFilter.type = homeState.type;
+    draftFilter.country = homeState.country;
+    draftFilter.category = homeState.category;
+    draftFilter.language = homeState.language;
+    draftFilter.year = homeState.year;
+    draftFilter.sort = homeState.sort;
+    renderDraftFilterUI();
+}
+
+function renderDraftFilterUI() {
+    document.querySelectorAll('#filterTypeChips .tophim-chip').forEach((btn) => {
+        btn.classList.toggle('is-active', (btn.getAttribute('data-draft-type') || '') === draftFilter.type);
+    });
+    document.querySelectorAll('#filterCountryChips .tophim-chip').forEach((btn) => {
+        btn.classList.toggle('is-active', (btn.getAttribute('data-draft-country') || '') === draftFilter.country);
+    });
+    document.querySelectorAll('#filterCategoryChips .tophim-chip').forEach((btn) => {
+        btn.classList.toggle('is-active', (btn.getAttribute('data-draft-category') || '') === draftFilter.category);
+    });
+    document.querySelectorAll('#filterLanguageChips .tophim-chip').forEach((btn) => {
+        btn.classList.toggle('is-active', (btn.getAttribute('data-draft-language') || '') === draftFilter.language);
+    });
+    const presetYears = ['', '2026', '2025', '2024', '2023', '2022', '2021', '2020', 'older'];
+    const isPresetYear = presetYears.includes(draftFilter.year);
+    document.querySelectorAll('#filterYearChips .tophim-chip').forEach((btn) => {
+        btn.classList.toggle(
+            'is-active',
+            isPresetYear && (btn.getAttribute('data-draft-year') || '') === draftFilter.year
+        );
+    });
+    const customYearInput = document.getElementById('filterCustomYearInput');
+    if (customYearInput) {
+        customYearInput.value = !isPresetYear && draftFilter.year ? draftFilter.year : '';
+    }
+    document.querySelectorAll('#filterSortChips .tophim-chip').forEach((btn) => {
+        btn.classList.toggle('is-active', (btn.getAttribute('data-draft-sort') || '') === draftFilter.sort);
+    });
+}
+
 function updateActiveFilterBadge() {
     const countEl = document.getElementById('activeFilterCount');
-    if (!countEl) return;
-    const count =
-        (homeState.category ? 1 : 0) +
-        (homeState.country ? 1 : 0) +
-        (homeState.type ? 1 : 0) +
-        (homeState.language ? 1 : 0) +
-        (homeState.topic ? 1 : 0) +
-        (homeState.search ? 1 : 0);
-    countEl.textContent = String(count);
-    countEl.classList.toggle('d-none', count === 0);
+    const chipsBar = document.getElementById('activeFilterChipsBar');
+    const activeEntries = [];
+
+    if (homeState.type) {
+        activeEntries.push({ key: 'type', label: homeState.type === 'series' ? 'Loại: Phim bộ' : 'Loại: Phim lẻ' });
+    }
+    if (homeState.country) {
+        activeEntries.push({ key: 'country', label: `Quốc gia: ${homeState.country}` });
+    }
+    if (homeState.category) {
+        const matched = homeState.categories.find((c) => c.slug === homeState.category);
+        activeEntries.push({ key: 'category', label: `Thể loại: ${matched ? matched.name : homeState.category}` });
+    }
+    if (homeState.language) {
+        const langMap = { vietsub: 'Phụ đề', thuyetminh: 'Thuyết minh', longtieng: 'Lồng tiếng', bilingual: 'Song Ngữ' };
+        activeEntries.push({ key: 'language', label: `Ngôn ngữ: ${langMap[homeState.language] || homeState.language}` });
+    }
+    if (homeState.year) {
+        activeEntries.push({ key: 'year', label: homeState.year === 'older' ? 'Năm: Trước 2020' : `Năm: ${homeState.year}` });
+    }
+    if (homeState.topic) {
+        activeEntries.push({ key: 'topic', label: `Chủ đề: ${homeState.topic.replace(/-/g, ' ')}` });
+    }
+    if (homeState.actor) {
+        activeEntries.push({ key: 'actor', label: `Diễn viên: ${homeState.actor.replace(/-/g, ' ')}` });
+    }
+    if (homeState.search) {
+        activeEntries.push({ key: 'search', label: `Tìm: "${homeState.search}"` });
+    }
+
+    if (countEl) {
+        countEl.textContent = String(activeEntries.length);
+        countEl.classList.toggle('d-none', activeEntries.length === 0);
+    }
+
+    if (chipsBar) {
+        if (activeEntries.length === 0) {
+            chipsBar.innerHTML = '';
+        } else {
+            chipsBar.innerHTML =
+                activeEntries
+                    .map(
+                        (e) => `
+                            <span class="catalog-active-chip">
+                                <span>${escapeHtml(e.label)}</span>
+                                <button type="button" class="btn-rm-active-chip" data-rm-key="${e.key}" aria-label="Bỏ lọc">&times;</button>
+                            </span>
+                        `
+                    )
+                    .join('') +
+                (activeEntries.length >= 2
+                    ? '<button type="button" class="catalog-active-clear-all" id="btnQuickClearChips">Xóa tất cả</button>'
+                    : '');
+
+            chipsBar.querySelectorAll('.btn-rm-active-chip').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const key = btn.getAttribute('data-rm-key');
+                    if (key && key in homeState) {
+                        homeState[key] = '';
+                        if (key === 'search') {
+                            const si = document.getElementById('navbarSearchInput');
+                            if (si) si.value = '';
+                        }
+                        homeState.page = 1;
+                        syncDraftFromState();
+                        syncUrlQuery();
+                        if (shouldShowHeroSlider()) {
+                            updateHeroVisibility();
+                            if (!homeDataLoaded) loadHomeScr01();
+                        } else {
+                            loadMovies();
+                        }
+                    }
+                });
+            });
+            document.getElementById('btnQuickClearChips')?.addEventListener('click', resetAllFilters);
+        }
+    }
 }
 
 function resetAllFilters() {
@@ -1099,52 +1224,62 @@ function resetAllFilters() {
     homeState.search = '';
     homeState.type = '';
     homeState.language = '';
+    homeState.year = '';
     homeState.topic = '';
+    homeState.actor = '';
     homeState.sort = '';
     homeState.page = 1;
 
     const searchInput = document.getElementById('navbarSearchInput');
     if (searchInput) searchInput.value = '';
-    const countrySelect = document.getElementById('countryFilterSelect');
-    if (countrySelect) countrySelect.value = '';
 
-    updateTypeFilterUI();
-    renderCategoryFilterButtons();
+    syncDraftFromState();
     updateActiveFilterBadge();
     syncUrlQuery();
+    document.getElementById('catalogFilterPanel')?.classList.add('d-none');
+    document.getElementById('btnToggleFilterPanel')?.setAttribute('aria-expanded', 'false');
     updateHeroVisibility();
     if (!homeDataLoaded) {
         loadHomeScr01();
     }
 }
 
-function renderCategoryFilterButtons() {
-    const bar = document.getElementById('categoryFilterBar');
+function renderCategoryFilterChips() {
+    const bar = document.getElementById('filterCategoryChips');
     if (!bar) return;
 
-    const allBtn = `
-        <button type="button" class="btn btn-sm ${homeState.category === '' ? 'btn-netflix' : 'btn-dark-subtle'}" data-category="">
-            Tất cả thể loại
-        </button>
-    `;
-    const catBtns = homeState.categories
-        .map(
-            (cat) => `
-                <button type="button" class="btn btn-sm ${homeState.category === cat.slug ? 'btn-netflix' : 'btn-dark-subtle'}" data-category="${escapeHtml(cat.slug)}">
-                    ${escapeHtml(cat.name)}
-                </button>
-            `
-        )
-        .join('');
+    bar.innerHTML = [
+        `<button type="button" class="tophim-chip ${draftFilter.category === '' ? 'is-active' : ''}" data-draft-category="">Tất cả</button>`,
+        ...homeState.categories.map(
+            (cat) =>
+                `<button type="button" class="tophim-chip ${draftFilter.category === cat.slug ? 'is-active' : ''}" data-draft-category="${escapeHtml(cat.slug)}">${escapeHtml(cat.name)}</button>`
+        ),
+    ].join('');
 
-    bar.innerHTML = allBtn + catBtns;
-    bar.querySelectorAll('button[data-category]').forEach((btn) => {
+    bar.querySelectorAll('.tophim-chip').forEach((btn) => {
         btn.addEventListener('click', () => {
-            homeState.category = btn.getAttribute('data-category') || '';
-            homeState.page = 1;
-            renderCategoryFilterButtons();
-            syncUrlQuery();
-            loadMovies();
+            draftFilter.category = btn.getAttribute('data-draft-category') || '';
+            renderDraftFilterUI();
+        });
+    });
+}
+
+function renderCountryFilterChips() {
+    const bar = document.getElementById('filterCountryChips');
+    if (!bar) return;
+
+    bar.innerHTML = [
+        `<button type="button" class="tophim-chip ${draftFilter.country === '' ? 'is-active' : ''}" data-draft-country="">Tất cả</button>`,
+        ...homeState.countries.map(
+            (c) =>
+                `<button type="button" class="tophim-chip ${draftFilter.country === c ? 'is-active' : ''}" data-draft-country="${escapeHtml(c)}">${escapeHtml(c)}</button>`
+        ),
+    ].join('');
+
+    bar.querySelectorAll('.tophim-chip').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            draftFilter.country = btn.getAttribute('data-draft-country') || '';
+            renderDraftFilterUI();
         });
     });
 }
@@ -1153,27 +1288,48 @@ async function loadCategoryFilters() {
     try {
         const res = await apiRequest('/categories', 'GET', null, false, { redirectOn401: false });
         homeState.categories = Array.isArray(res.data) ? res.data : [];
-        renderCategoryFilterButtons();
+        renderCategoryFilterChips();
+        updateActiveFilterBadge();
     } catch {
         // giữ nguyên
     }
 }
 
-async function loadCountryFilterSelect() {
-    const select = document.getElementById('countryFilterSelect');
-    if (!select) return;
+async function loadCountryFilterChips() {
     try {
         const res = await apiRequest('/countries', 'GET', null, false, { redirectOn401: false });
-        const countries = Array.isArray(res.data) ? res.data : [];
-        select.innerHTML = [
-            '<option value="">Tất cả quốc gia</option>',
-            ...countries.map(
-                (c) => `<option value="${escapeHtml(c)}" ${homeState.country === c ? 'selected' : ''}>${escapeHtml(c)}</option>`
-            ),
-        ].join('');
+        homeState.countries = Array.isArray(res.data) ? res.data : [];
+        renderCountryFilterChips();
     } catch {
         // giữ nguyên
     }
+}
+
+/**
+ * Tạo cụm nhãn cạnh dưới poster chuẩn 100% Tophim (phẳng đáy, bo góc trên, tách đôi PĐ. + TM. cho Song Ngữ)
+ */
+function buildTophimBottomBadgesHtml(movie) {
+    if (movie.status === 'upcoming') {
+        return `<div class="tophim-card-bottom-bar"><span class="tophim-pill-upcoming">Sắp chiếu</span></div>`;
+    }
+    const ep = Number(movie.latest_episode || 1);
+    const epText = movie.type === 'series' ? String(ep) : 'Full';
+
+    if (movie.language_type === 'bilingual') {
+        return `
+            <div class="tophim-card-bottom-bar">
+                <span class="tophim-pill-pd">PĐ. ${epText}</span>
+                <span class="tophim-pill-tm">TM. ${epText}</span>
+            </div>
+        `;
+    }
+    if (movie.language_type === 'thuyetminh') {
+        return `<div class="tophim-card-bottom-bar"><span class="tophim-pill-tm">TM. ${epText}</span></div>`;
+    }
+    if (movie.language_type === 'longtieng') {
+        return `<div class="tophim-card-bottom-bar"><span class="tophim-pill-pd">LT. ${epText}</span></div>`;
+    }
+    return `<div class="tophim-card-bottom-bar"><span class="tophim-pill-pd">PĐ. ${epText}</span></div>`;
 }
 
 async function loadMovies() {
@@ -1185,14 +1341,9 @@ async function loadMovies() {
     updateHeroVisibility();
     updateActiveFilterBadge();
 
-    const countrySelect = document.getElementById('countryFilterSelect');
-    if (countrySelect && countrySelect.value !== homeState.country) {
-        countrySelect.value = homeState.country;
-    }
-
     grid.innerHTML = `
         <div class="text-center py-5 text-secondary" style="grid-column: 1 / -1;">
-            <div class="spinner-border text-danger" role="status"></div>
+            <div class="spinner-border text-warning" role="status"></div>
             <p class="mt-2 mb-0">Đang tải phim...</p>
         </div>
     `;
@@ -1205,8 +1356,13 @@ async function loadMovies() {
     if (homeState.search) params.set('search', homeState.search);
     if (homeState.type) params.set('type', homeState.type);
     if (homeState.language) params.set('language', homeState.language);
+    if (homeState.year) params.set('year', homeState.year);
     if (homeState.topic) params.set('topic', homeState.topic);
+    if (homeState.actor) params.set('actor', homeState.actor);
     if (homeState.sort) params.set('sort', homeState.sort);
+
+    // Nạp song song dãy Diễn viên khớp từ khóa nếu đang tìm kiếm (SCR-03)
+    loadMatchedActorsForSearch(homeState.search);
 
     try {
         const res = await apiRequest(`/movies?${params.toString()}`, 'GET', null, false, {
@@ -1218,30 +1374,34 @@ async function loadMovies() {
         if (titleEl) {
             if (homeState.search) {
                 titleEl.textContent = `Kết quả tìm kiếm: "${homeState.search}"`;
-            } else if (homeState.language === 'bilingual') {
-                titleEl.textContent = 'Phim Song Ngữ';
+            } else if (homeState.actor) {
+                titleEl.textContent = `Phim có sự tham gia của: ${homeState.actor.replace(/-/g, ' ')}`;
             } else if (homeState.topic) {
                 titleEl.textContent = `Chủ đề: ${homeState.topic.replace(/-/g, ' ')}`;
+            } else if (homeState.language === 'bilingual') {
+                titleEl.textContent = 'Phim Song Ngữ';
             } else if (homeState.country) {
                 titleEl.textContent = `Phim ${homeState.country}`;
             } else if (homeState.category) {
                 const matched = homeState.categories.find((c) => c.slug === homeState.category);
                 titleEl.textContent = matched ? `Phim ${matched.name}` : 'Danh sách phim';
             } else if (homeState.type === 'single') {
-                titleEl.textContent = 'Phim lẻ';
+                titleEl.textContent = 'Phim Lẻ';
             } else if (homeState.type === 'series') {
-                titleEl.textContent = 'Phim bộ';
+                titleEl.textContent = 'Phim Bộ';
             } else if (homeState.sort === 'updated_at') {
                 titleEl.textContent = 'Phim Mới Cập Nhật';
             } else if (homeState.sort === 'views') {
                 titleEl.textContent = 'Phim Xem Nhiều Nhất';
+            } else if (homeState.sort === 'imdb') {
+                titleEl.textContent = 'Phim Điểm IMDb Cao';
             } else {
                 titleEl.textContent = 'Khám phá phim';
             }
         }
 
         if (statusEl) {
-            statusEl.textContent = `${pagination.total_items} phim`;
+            statusEl.textContent = `${Number(pagination.total_items).toLocaleString('vi-VN')} phim`;
         }
 
         if (items.length === 0) {
@@ -1249,12 +1409,25 @@ async function loadMovies() {
                 <div style="grid-column: 1 / -1;">
                     <div class="surface-card p-5 text-center text-secondary">
                         <p class="mb-2 fs-5 text-white">Không tìm thấy bộ phim nào phù hợp</p>
-                        <p class="mb-3 small">Hãy thử từ khóa khác hoặc thay đổi bộ lọc.</p>
-                        <button type="button" class="btn btn-netflix btn-sm" id="btnResetFilters">Quay về trang chủ</button>
+                        <p class="mb-3 small">Hãy thử từ khóa khác (có thể gõ không dấu) hoặc khám phá nhanh bên dưới:</p>
+                        <div class="d-flex flex-wrap justify-content-center gap-2 mb-4">
+                            <a href="index.html?language=bilingual" class="fyp-chip">&#127760; Phim Song Ngữ</a>
+                            <a href="index.html?sort=updated_at" class="fyp-chip">&#10024; Phim Mới Cập Nhật</a>
+                            <a href="index.html?category=hanh-dong" class="fyp-chip">&#128293; Phim Hành Động</a>
+                            <a href="index.html?category=hoat-hinh" class="fyp-chip">&#127916; Thế Giới Anime</a>
+                        </div>
+                        <div class="d-flex justify-content-center gap-2">
+                            <button type="button" class="btn btn-sm btn-outline-light" id="btnReopenFilter">Mở lại bộ lọc</button>
+                            <button type="button" class="btn btn-sm btn-netflix" id="btnResetFilters">Đặt lại tất cả</button>
+                        </div>
                     </div>
                 </div>
             `;
             document.getElementById('btnResetFilters')?.addEventListener('click', resetAllFilters);
+            document.getElementById('btnReopenFilter')?.addEventListener('click', () => {
+                document.getElementById('catalogFilterPanel')?.classList.remove('d-none');
+                document.getElementById('btnToggleFilterPanel')?.setAttribute('aria-expanded', 'true');
+            });
             renderPagination({ page: 1, total_pages: 0 });
             return;
         }
@@ -1264,22 +1437,25 @@ async function loadMovies() {
                 const poster = escapeHtml(
                     resolveImgUrl(movie.poster_url, 'https://placehold.co/300x450/1f1f1f/808080?text=No+Poster')
                 );
-                const typeLabel = movie.type === 'series' ? 'Phim bộ' : 'Phim lẻ';
-                const badgeClass = movie.type === 'series' ? 'badge-type-series' : 'badge-type-single';
-                const yearText = movie.release_year ? String(movie.release_year) : '';
-                const subText = [movie.category_name, yearText].filter(Boolean).join(' • ');
+                const ratingVal = movie.imdb_rating ?? movie.tmdb_rating;
+                const ratingHtml = ratingVal
+                    ? `<span class="tophim-card-star">&#9733; ${Number(ratingVal).toFixed(1)}</span>`
+                    : '';
+                const bottomBadgesHtml = buildTophimBottomBadgesHtml(movie);
+                const subText =
+                    movie.original_title && movie.original_title !== movie.title
+                        ? movie.original_title
+                        : [movie.category_name, movie.release_year].filter(Boolean).join(' • ');
 
                 return `
-                    <a href="watch.html?slug=${encodeURIComponent(movie.slug)}" class="catalog-poster-card">
+                    <a href="watch.html?slug=${encodeURIComponent(movie.slug)}" class="catalog-poster-card tophim-catalog-card">
                         <div class="catalog-poster-thumb">
                             <img src="${poster}" alt="${escapeHtml(movie.title)}" loading="lazy">
-                            <div class="catalog-badge-bottom">
-                                <span class="catalog-pill-dark">FHD</span>
-                                <span class="catalog-pill-green ${badgeClass}">${typeLabel}</span>
-                            </div>
+                            ${ratingHtml}
+                            ${bottomBadgesHtml}
                         </div>
-                        <div class="catalog-card-title" title="${escapeHtml(movie.title)}">${escapeHtml(movie.title)}</div>
-                        <div class="catalog-card-sub">${escapeHtml(subText)}</div>
+                        <div class="catalog-card-title tophim-card-title" title="${escapeHtml(movie.title)}">${escapeHtml(movie.title)}</div>
+                        <div class="catalog-card-sub tophim-card-sub">${escapeHtml(subText)}</div>
                     </a>
                 `;
             })
@@ -1309,13 +1485,13 @@ function renderPagination(pagination) {
     }
 
     container.innerHTML = `
-        <button type="button" class="catalog-page-circle" id="btnPagePrev" ${page <= 1 ? 'disabled' : ''} aria-label="Trang trước">&lsaquo;</button>
-        <div class="catalog-page-pill">
+        <button type="button" class="catalog-page-circle tophim-page-circle" id="btnPagePrev" ${page <= 1 ? 'disabled' : ''} aria-label="Trang trước">&lsaquo;</button>
+        <div class="catalog-page-pill tophim-page-pill">
             <span>Trang</span>
             <input type="number" id="catalogPageInput" class="catalog-page-input" min="1" max="${totalPages}" value="${page}" aria-label="Nhập số trang">
             <span>/ ${totalPages}</span>
         </div>
-        <button type="button" class="catalog-page-circle" id="btnPageNext" ${page >= totalPages ? 'disabled' : ''} aria-label="Trang sau">&rsaquo;</button>
+        <button type="button" class="catalog-page-circle tophim-page-circle" id="btnPageNext" ${page >= totalPages ? 'disabled' : ''} aria-label="Trang sau">&rsaquo;</button>
     `;
 
     const goToPage = (targetPage) => {
@@ -1340,13 +1516,134 @@ function renderPagination(pagination) {
     pageInput?.addEventListener('change', () => goToPage(pageInput.value));
 }
 
-function updateTypeFilterUI() {
-    document.querySelectorAll('button[data-type-filter]').forEach((btn) => {
-        const val = btn.getAttribute('data-type-filter') || '';
-        btn.classList.toggle('btn-netflix', val === homeState.type);
-        btn.classList.toggle('btn-dark-subtle', val !== homeState.type);
-        btn.classList.toggle('active', val === homeState.type);
+function bindTophimFilterEvents() {
+    const filterToggleBtn = document.getElementById('btnToggleFilterPanel');
+    const filterPanel = document.getElementById('catalogFilterPanel');
+
+    const closePanel = () => {
+        filterPanel?.classList.add('d-none');
+        filterToggleBtn?.setAttribute('aria-expanded', 'false');
+    };
+
+    filterToggleBtn?.addEventListener('click', () => {
+        if (!filterPanel) return;
+        const willOpen = filterPanel.classList.contains('d-none');
+        if (willOpen) {
+            syncDraftFromState();
+        }
+        filterPanel.classList.toggle('d-none');
+        filterToggleBtn.setAttribute('aria-expanded', String(willOpen));
     });
+
+    document.getElementById('btnCloseFilterPanel')?.addEventListener('click', closePanel);
+    document.getElementById('btnClearAllFilters')?.addEventListener('click', resetAllFilters);
+
+    document.querySelectorAll('#filterTypeChips .tophim-chip').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            draftFilter.type = btn.getAttribute('data-draft-type') || '';
+            renderDraftFilterUI();
+        });
+    });
+
+    document.querySelectorAll('#filterLanguageChips .tophim-chip').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            draftFilter.language = btn.getAttribute('data-draft-language') || '';
+            renderDraftFilterUI();
+        });
+    });
+
+    document.querySelectorAll('#filterYearChips .tophim-chip').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            draftFilter.year = btn.getAttribute('data-draft-year') || '';
+            renderDraftFilterUI();
+        });
+    });
+
+    const customYearInput = document.getElementById('filterCustomYearInput');
+    customYearInput?.addEventListener('input', () => {
+        const val = customYearInput.value.trim();
+        draftFilter.year = val;
+        document.querySelectorAll('#filterYearChips .tophim-chip').forEach((btn) => {
+            btn.classList.toggle('is-active', val === '' && (btn.getAttribute('data-draft-year') || '') === '');
+        });
+    });
+
+    document.querySelectorAll('#filterSortChips .tophim-chip').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            draftFilter.sort = btn.getAttribute('data-draft-sort') || '';
+            renderDraftFilterUI();
+        });
+    });
+
+    document.getElementById('btnApplyCatalogFilters')?.addEventListener('click', () => {
+        if (draftFilter.year && draftFilter.year !== 'older') {
+            const yNum = Number(draftFilter.year);
+            if (!Number.isInteger(yNum) || yNum < 1900 || yNum > 2100) {
+                showToast('Năm sản xuất phải nằm trong khoảng 1900 – 2100', 'error');
+                return;
+            }
+        }
+        homeState.type = draftFilter.type;
+        homeState.country = draftFilter.country;
+        homeState.category = draftFilter.category;
+        homeState.language = draftFilter.language;
+        homeState.year = draftFilter.year;
+        homeState.sort = draftFilter.sort;
+        homeState.page = 1;
+        closePanel();
+        syncUrlQuery();
+        if (shouldShowHeroSlider()) {
+            // Người dùng chọn "Tất cả" hết trong trang danh mục -> vẫn giữ chế độ khám phá tất cả
+            homeState.sort = 'updated_at';
+            syncUrlQuery();
+        }
+        loadMovies();
+    });
+}
+
+async function loadMatchedActorsForSearch(query) {
+    const sec = document.getElementById('matchedActorsSection');
+    const bar = document.getElementById('matchedActorsBar');
+    if (!sec || !bar) return;
+
+    const q = String(query || '').trim();
+    if (q.length < 2) {
+        sec.classList.add('d-none');
+        bar.innerHTML = '';
+        return;
+    }
+
+    try {
+        const res = await apiRequest(`/search/suggest?q=${encodeURIComponent(q)}`, 'GET', null, false, {
+            redirectOn401: false,
+        });
+        const actors = Array.isArray(res.data?.actors) ? res.data.actors : [];
+        if (actors.length === 0) {
+            sec.classList.add('d-none');
+            bar.innerHTML = '';
+            return;
+        }
+        bar.innerHTML = actors
+            .map((a) => {
+                const init = escapeHtml((a.name || 'A').trim().charAt(0).toUpperCase());
+                const avHtml = a.avatar_url
+                    ? `<img src="${escapeHtml(a.avatar_url)}" alt="${escapeHtml(a.name)}" class="matched-actor-img">`
+                    : `<span class="matched-actor-init">${init}</span>`;
+                const countTxt = a.movie_count > 0 ? `<span class="matched-actor-cnt">${a.movie_count} phim</span>` : '';
+                return `
+                    <a href="index.html?actor=${encodeURIComponent(a.slug)}" class="matched-actor-chip">
+                        ${avHtml}
+                        <span class="matched-actor-name">${escapeHtml(a.name)}</span>
+                        ${countTxt}
+                        <span class="text-secondary">&rsaquo;</span>
+                    </a>
+                `;
+            })
+            .join('');
+        sec.classList.remove('d-none');
+    } catch {
+        sec.classList.add('d-none');
+    }
 }
 
 function initHomePage() {
@@ -1356,9 +1653,15 @@ function initHomePage() {
     homeState.search = (params.get('search') || '').trim();
     homeState.type = (params.get('type') || '').trim();
     homeState.language = (params.get('language') || '').trim();
+    homeState.year = (params.get('year') || '').trim();
     homeState.topic = (params.get('topic') || '').trim();
+    homeState.actor = (params.get('actor') || '').trim();
     homeState.sort = (params.get('sort') || '').trim();
     homeState.page = Math.max(1, parseInt(params.get('page') || '1', 10) || 1);
+
+    if (homeState.search && typeof saveRecentSearch === 'function') {
+        saveRecentSearch(homeState.search);
+    }
 
     renderNavbar({
         activePage: 'home',
@@ -1369,7 +1672,7 @@ function initHomePage() {
         activeType: homeState.type,
     });
     renderFooter();
-    updateTypeFilterUI();
+    syncDraftFromState();
 
     const searchInput = document.getElementById('navbarSearchInput');
     const searchForm = document.getElementById('navbarSearchForm');
@@ -1381,6 +1684,9 @@ function initHomePage() {
             if (dropdown) dropdown.classList.add('d-none');
             homeState.search = (searchInput?.value || '').trim();
             homeState.page = 1;
+            if (homeState.search && typeof saveRecentSearch === 'function') {
+                saveRecentSearch(homeState.search);
+            }
             syncUrlQuery();
             if (shouldShowHeroSlider()) {
                 updateHeroVisibility();
@@ -1391,37 +1697,12 @@ function initHomePage() {
         });
     }
 
-    document.querySelectorAll('button[data-type-filter]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            homeState.type = btn.getAttribute('data-type-filter') || '';
-            homeState.page = 1;
-            updateTypeFilterUI();
-            syncUrlQuery();
-            loadMovies();
-        });
-    });
-
-    const filterToggleBtn = document.getElementById('btnToggleFilterPanel');
-    const filterPanel = document.getElementById('catalogFilterPanel');
-    filterToggleBtn?.addEventListener('click', () => {
-        if (!filterPanel) return;
-        const isHidden = filterPanel.classList.toggle('d-none');
-        filterToggleBtn.setAttribute('aria-expanded', String(!isHidden));
-    });
-
-    document.getElementById('countryFilterSelect')?.addEventListener('change', (e) => {
-        homeState.country = e.target.value || '';
-        homeState.page = 1;
-        syncUrlQuery();
-        loadMovies();
-    });
-
-    document.getElementById('btnClearAllFilters')?.addEventListener('click', resetAllFilters);
+    bindTophimFilterEvents();
 
     updateHeroVisibility();
     updateActiveFilterBadge();
     loadCategoryFilters();
-    loadCountryFilterSelect();
+    loadCountryFilterChips();
 
     if (shouldShowHeroSlider()) {
         loadHomeScr01();

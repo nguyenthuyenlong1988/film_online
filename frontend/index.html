@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Film Online — Xem phim trực tuyến chất lượng cao</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="assets/css/style.css?v=30">
+    <link rel="stylesheet" href="assets/css/style.css?v=35">
 </head>
 <body>
     <div id="navbar-container"></div>
@@ -236,49 +236,110 @@
             </section>
         </div>
 
-        <!-- CHẾ ĐỘ DANH MỤC / TÌM KIẾM / XEM TOÀN BỘ (Layout 8 cột tối giản giống Tophim) -->
+        <!-- CHẾ ĐỘ DANH MỤC / TÌM KIẾM / XEM TOÀN BỘ (SCR-02 chuẩn 100% Tophim) -->
         <div id="catalogSection" class="d-none">
             <section class="mb-4">
-                <h1 class="catalog-header-title" id="moviesSectionTitle">Khám phá phim</h1>
-
-                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
-                    <button type="button" class="catalog-filter-toggle" id="btnToggleFilterPanel" aria-expanded="false">
-                        <span>&#9783; Bộ lọc</span>
-                        <span id="activeFilterCount" class="catalog-filter-count d-none">0</span>
-                    </button>
+                <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2 mb-2">
+                    <h1 class="catalog-header-title mb-0" id="moviesSectionTitle">Khám phá phim</h1>
                     <div id="moviesStatus" class="text-secondary small"></div>
                 </div>
 
-                <!-- Bảng bộ lọc thu gọn/mở rộng -->
-                <div id="catalogFilterPanel" class="catalog-filter-panel d-none">
-                    <div class="row g-3 align-items-end">
-                        <div class="col-12 col-md-4">
-                            <label class="form-label small text-secondary mb-1">Loại phim</label>
-                            <div class="btn-group btn-group-sm w-100" role="group" aria-label="Lọc loại phim">
-                                <button type="button" class="btn btn-dark-subtle active" data-type-filter="">Tất cả</button>
-                                <button type="button" class="btn btn-dark-subtle" data-type-filter="single">Phim lẻ</button>
-                                <button type="button" class="btn btn-dark-subtle" data-type-filter="series">Phim bộ</button>
-                            </div>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                    <button type="button" class="catalog-filter-toggle" id="btnToggleFilterPanel" aria-expanded="false">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+                        <span>Bộ lọc</span>
+                        <span id="activeFilterCount" class="catalog-filter-count d-none">0</span>
+                    </button>
+                    <div id="activeFilterChipsBar" class="catalog-active-chips"></div>
+                </div>
+
+                <!-- Bảng Bộ lọc 6 hàng viền nét đứt chuẩn 100% Tophim -->
+                <div id="catalogFilterPanel" class="catalog-filter-panel tophim-filter-panel d-none">
+                    <!-- Hàng 1: Loại phim -->
+                    <div class="tophim-filter-row">
+                        <div class="tophim-filter-label">Loại phim:</div>
+                        <div class="tophim-filter-chips" id="filterTypeChips">
+                            <button type="button" class="tophim-chip is-active" data-draft-type="">Tất cả</button>
+                            <button type="button" class="tophim-chip" data-draft-type="single">Phim lẻ</button>
+                            <button type="button" class="tophim-chip" data-draft-type="series">Phim bộ</button>
                         </div>
-                        <div class="col-12 col-md-4">
-                            <label for="countryFilterSelect" class="form-label small text-secondary mb-1">Quốc gia</label>
-                            <select id="countryFilterSelect" class="form-select form-select-sm form-select-dark">
-                                <option value="">Tất cả quốc gia</option>
-                            </select>
+                    </div>
+
+                    <!-- Hàng 2: Quốc gia -->
+                    <div class="tophim-filter-row">
+                        <div class="tophim-filter-label">Quốc gia:</div>
+                        <div class="tophim-filter-chips" id="filterCountryChips">
+                            <button type="button" class="tophim-chip is-active" data-draft-country="">Tất cả</button>
                         </div>
-                        <div class="col-12 col-md-4 d-flex justify-content-md-end">
-                            <button type="button" class="btn btn-sm btn-outline-light" id="btnClearAllFilters">
-                                Đặt lại bộ lọc
-                            </button>
+                    </div>
+
+                    <!-- Hàng 3: Thể loại -->
+                    <div class="tophim-filter-row">
+                        <div class="tophim-filter-label">Thể loại:</div>
+                        <div class="tophim-filter-chips" id="filterCategoryChips">
+                            <button type="button" class="tophim-chip is-active" data-draft-category="">Tất cả</button>
                         </div>
-                        <div class="col-12">
-                            <label class="form-label small text-secondary mb-2">Thể loại</label>
-                            <div id="categoryFilterBar" class="d-flex flex-wrap gap-2">
-                                <button type="button" class="btn btn-sm btn-netflix" data-category="">Tất cả thể loại</button>
+                    </div>
+
+                    <!-- Hàng 4: Ngôn ngữ -->
+                    <div class="tophim-filter-row">
+                        <div class="tophim-filter-label">Ngôn ngữ:</div>
+                        <div class="tophim-filter-chips" id="filterLanguageChips">
+                            <button type="button" class="tophim-chip is-active" data-draft-language="">Tất cả</button>
+                            <button type="button" class="tophim-chip" data-draft-language="vietsub">Phụ đề</button>
+                            <button type="button" class="tophim-chip" data-draft-language="thuyetminh">Thuyết minh</button>
+                            <button type="button" class="tophim-chip" data-draft-language="longtieng">Lồng tiếng</button>
+                            <button type="button" class="tophim-chip" data-draft-language="bilingual">Song Ngữ</button>
+                        </div>
+                    </div>
+
+                    <!-- Hàng 5: Năm sản xuất -->
+                    <div class="tophim-filter-row align-items-md-center">
+                        <div class="tophim-filter-label">Năm sản xuất:</div>
+                        <div class="tophim-filter-chips align-items-center" id="filterYearChips">
+                            <button type="button" class="tophim-chip is-active" data-draft-year="">Tất cả</button>
+                            <button type="button" class="tophim-chip" data-draft-year="2026">2026</button>
+                            <button type="button" class="tophim-chip" data-draft-year="2025">2025</button>
+                            <button type="button" class="tophim-chip" data-draft-year="2024">2024</button>
+                            <button type="button" class="tophim-chip" data-draft-year="2023">2023</button>
+                            <button type="button" class="tophim-chip" data-draft-year="2022">2022</button>
+                            <button type="button" class="tophim-chip" data-draft-year="2021">2021</button>
+                            <button type="button" class="tophim-chip" data-draft-year="2020">2020</button>
+                            <button type="button" class="tophim-chip" data-draft-year="older">Trước 2020</button>
+                            <div class="tophim-year-input-wrap">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                                <input type="number" id="filterCustomYearInput" class="tophim-year-input" min="1900" max="2100" placeholder="Nhập năm">
                             </div>
                         </div>
                     </div>
+
+                    <!-- Hàng 6: Sắp xếp -->
+                    <div class="tophim-filter-row is-last">
+                        <div class="tophim-filter-label">Sắp xếp:</div>
+                        <div class="tophim-filter-chips" id="filterSortChips">
+                            <button type="button" class="tophim-chip is-active" data-draft-sort="">Mới nhất</button>
+                            <button type="button" class="tophim-chip" data-draft-sort="updated_at">Mới cập nhật</button>
+                            <button type="button" class="tophim-chip" data-draft-sort="views">Xem nhiều nhất</button>
+                            <button type="button" class="tophim-chip" data-draft-sort="imdb">Điểm IMDb cao</button>
+                        </div>
+                    </div>
+
+                    <!-- Hàng nút hành động -->
+                    <div class="d-flex flex-wrap align-items-center gap-2 pt-3 mt-1">
+                        <button type="button" class="btn-tophim-apply" id="btnApplyCatalogFilters">
+                            <span>Lọc kết quả</span>
+                            <span>&rarr;</span>
+                        </button>
+                        <button type="button" class="btn-tophim-close" id="btnCloseFilterPanel">Đóng</button>
+                        <button type="button" class="btn-tophim-reset" id="btnClearAllFilters">Đặt lại</button>
+                    </div>
                 </div>
+            </section>
+
+            <!-- Dãy Diễn viên khớp từ khóa (SCR-03 — chỉ hiện khi tìm kiếm có diễn viên khớp) -->
+            <section id="matchedActorsSection" class="mb-4 d-none">
+                <div class="matched-actors-heading">DIỄN VIÊN KHỚP TỪ KHÓA</div>
+                <div id="matchedActorsBar" class="matched-actors-bar"></div>
             </section>
 
             <!-- Lưới poster 8 cột tối giản -->
@@ -301,7 +362,7 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="js/config.js?v=1"></script>
     <script src="assets/js/api.js?v=3"></script>
-    <script src="assets/js/auth.js?v=9"></script>
-    <script src="assets/js/home.js?v=18"></script>
+    <script src="assets/js/auth.js?v=10"></script>
+    <script src="assets/js/home.js?v=21"></script>
 </body>
 </html>

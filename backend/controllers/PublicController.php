@@ -75,8 +75,10 @@ class PublicController
         $type = isset($_GET['type']) ? trim((string) $_GET['type']) : '';
         $language = isset($_GET['language']) ? trim((string) $_GET['language']) : '';
         $topic = isset($_GET['topic']) ? trim((string) $_GET['topic']) : '';
+        $actor = isset($_GET['actor']) ? trim((string) $_GET['actor']) : '';
         $status = isset($_GET['status']) ? trim((string) $_GET['status']) : '';
         $featured = isset($_GET['featured']) ? trim((string) $_GET['featured']) : '';
+        $year = isset($_GET['year']) ? trim((string) $_GET['year']) : '';
         $sort = isset($_GET['sort']) ? trim((string) $_GET['sort']) : 'latest';
 
         $pageRaw = $_GET['page'] ?? '1';
@@ -111,7 +113,13 @@ class PublicController
         }
 
         if ($search !== '') {
-            $where[] = '(m.title LIKE :search OR m.original_title LIKE :search_orig)';
+            $slugSearch = self::normalizeSlugSearch($search);
+            if ($slugSearch !== '') {
+                $where[] = '(m.title LIKE :search OR m.original_title LIKE :search_orig OR m.slug LIKE :search_slug)';
+                $params[':search_slug'] = '%' . $slugSearch . '%';
+            } else {
+                $where[] = '(m.title LIKE :search OR m.original_title LIKE :search_orig)';
+            }
             $params[':search'] = '%' . $search . '%';
             $params[':search_orig'] = '%' . $search . '%';
         }
@@ -135,11 +143,30 @@ class PublicController
             $where[] = 'm.is_featured = 1';
         }
 
+        if ($year !== '') {
+            if ($year === 'older') {
+                $where[] = 'm.release_year IS NOT NULL AND m.release_year < 2020';
+            } elseif (ctype_digit($year)) {
+                $yInt = (int) $year;
+                if ($yInt >= 1900 && $yInt <= 2100) {
+                    $where[] = 'm.release_year = :release_year';
+                    $params[':release_year'] = (string) $yInt;
+                }
+            }
+        }
+
         $topicJoin = '';
         if ($topic !== '') {
             $topicJoin = 'INNER JOIN movie_topics mt ON mt.movie_id = m.id INNER JOIN topics t ON t.id = mt.topic_id';
             $where[] = 't.slug = :topic';
             $params[':topic'] = $topic;
+        }
+
+        $actorJoin = '';
+        if ($actor !== '') {
+            $actorJoin = 'INNER JOIN movie_actors ma ON ma.movie_id = m.id INNER JOIN actors a ON a.id = ma.actor_id';
+            $where[] = 'a.slug = :actor';
+            $params[':actor'] = $actor;
         }
 
         $whereSql = $where !== [] ? 'WHERE ' . implode(' AND ', $where) : '';
@@ -149,6 +176,7 @@ class PublicController
                      FROM movies m
                      INNER JOIN categories c ON c.id = m.category_id
                      {$topicJoin}
+                     {$actorJoin}
                      {$whereSql}";
         $countStmt = $pdo->prepare($countSql);
         $countStmt->execute($params);
@@ -157,6 +185,7 @@ class PublicController
         $orderBySql = match ($sort) {
             'views' => 'ORDER BY m.views DESC, m.id DESC',
             'updated_at' => 'ORDER BY m.updated_at DESC, m.id DESC',
+            'imdb' => 'ORDER BY COALESCE(m.imdb_rating, m.tmdb_rating, 0) DESC, m.views DESC, m.id DESC',
             default => 'ORDER BY m.created_at DESC, m.id DESC',
         };
 
@@ -164,10 +193,17 @@ class PublicController
         $listSql = "SELECT DISTINCT
                         m.*,
                         c.name AS category_name,
-                        c.slug AS category_slug
+                        c.slug AS category_slug,
+                        COALESCE(ep.max_ep, 1) AS latest_episode
                     FROM movies m
                     INNER JOIN categories c ON c.id = m.category_id
+                    LEFT JOIN (
+                        SELECT movie_id, MAX(episode_number) AS max_ep
+                        FROM episodes
+                        GROUP BY movie_id
+                    ) ep ON ep.movie_id = m.id
                     {$topicJoin}
+                    {$actorJoin}
                     {$whereSql}
                     {$orderBySql}
                     LIMIT :limit OFFSET :offset";
@@ -199,6 +235,7 @@ class PublicController
             'language_type' => $row['language_type'] ?? 'vietsub',
             'imdb_rating' => isset($row['imdb_rating']) && $row['imdb_rating'] !== null ? (float) $row['imdb_rating'] : null,
             'tmdb_rating' => isset($row['tmdb_rating']) && $row['tmdb_rating'] !== null ? (float) $row['tmdb_rating'] : null,
+            'latest_episode' => isset($row['latest_episode']) ? (int) $row['latest_episode'] : 1,
             'is_featured' => isset($row['is_featured']) ? (int) $row['is_featured'] : 0,
             'views' => (int) $row['views'],
             'created_at' => $row['created_at'],
@@ -509,8 +546,34 @@ class PublicController
     }
 
     /**
+     * Chuẩn hóa từ khóa tiếng Việt có dấu sang dạng slug không dấu để tìm kiếm không dấu chính xác
+     */
+    private static function normalizeSlugSearch(string $text): string
+    {
+        $text = mb_strtolower(trim($text), 'UTF-8');
+        $map = [
+            'à' => 'a', 'á' => 'a', 'ạ' => 'a', 'ả' => 'a', 'ã' => 'a',
+            'â' => 'a', 'ầ' => 'a', 'ấ' => 'a', 'ậ' => 'a', 'ẩ' => 'a', 'ẫ' => 'a',
+            'ă' => 'a', 'ằ' => 'a', 'ắ' => 'a', 'ặ' => 'a', 'ẳ' => 'a', 'ẵ' => 'a',
+            'è' => 'e', 'é' => 'e', 'ẹ' => 'e', 'ẻ' => 'e', 'ẽ' => 'e',
+            'ê' => 'e', 'ề' => 'e', 'ế' => 'e', 'ệ' => 'e', 'ể' => 'e', 'ễ' => 'e',
+            'ì' => 'i', 'í' => 'i', 'ị' => 'i', 'ỉ' => 'i', 'ĩ' => 'i',
+            'ò' => 'o', 'ó' => 'o', 'ọ' => 'o', 'ỏ' => 'o', 'õ' => 'o',
+            'ô' => 'o', 'ồ' => 'o', 'ố' => 'o', 'ộ' => 'o', 'ổ' => 'o', 'ỗ' => 'o',
+            'ơ' => 'o', 'ờ' => 'o', 'ớ' => 'o', 'ợ' => 'o', 'ở' => 'o', 'ỡ' => 'o',
+            'ù' => 'u', 'ú' => 'u', 'ụ' => 'u', 'ủ' => 'u', 'ũ' => 'u',
+            'ư' => 'u', 'ừ' => 'u', 'ứ' => 'u', 'ự' => 'u', 'ử' => 'u', 'ữ' => 'u',
+            'ỳ' => 'y', 'ý' => 'y', 'ỵ' => 'y', 'ỷ' => 'y', 'ỹ' => 'y',
+            'đ' => 'd',
+        ];
+        $ascii = strtr($text, $map);
+        $slug = preg_replace('/[^a-z0-9]+/', '-', $ascii) ?? '';
+        return trim($slug, '-');
+    }
+
+    /**
      * GET /api/search/suggest?q=<keyword>
-     * Live Search Dropdown (>= 2 ký tự) trả về cả PHIM và DIỄN VIÊN
+     * Live Search Dropdown (>= 2 ký tự) hỗ trợ tìm không dấu, trả về cả PHIM và DIỄN VIÊN kèm movie_count
      */
     public static function searchSuggest(): void
     {
@@ -521,6 +584,8 @@ class PublicController
 
         $pdo = Database::getConnection();
         $like = '%' . $q . '%';
+        $slugQ = self::normalizeSlugSearch($q);
+        $likeSlug = $slugQ !== '' ? '%' . $slugQ . '%' : $like;
 
         $movStmt = $pdo->prepare(
             "SELECT
@@ -528,11 +593,11 @@ class PublicController
                 m.type, m.status,
                 COALESCE((SELECT MAX(e.episode_number) FROM episodes e WHERE e.movie_id = m.id), 1) AS latest_episode
              FROM movies m
-             WHERE m.title LIKE :q1 OR m.original_title LIKE :q2
+             WHERE m.title LIKE :q1 OR m.original_title LIKE :q2 OR m.slug LIKE :q3
              ORDER BY m.views DESC, m.id DESC
              LIMIT 6"
         );
-        $movStmt->execute([':q1' => $like, ':q2' => $like]);
+        $movStmt->execute([':q1' => $like, ':q2' => $like, ':q3' => $likeSlug]);
         $movies = array_map(static function (array $r): array {
             $badge = $r['status'] === 'upcoming'
                 ? 'Sắp chiếu'
@@ -555,18 +620,21 @@ class PublicController
         $actors = [];
         try {
             $actStmt = $pdo->prepare(
-                'SELECT id, name, slug, avatar_url
-                 FROM actors
-                 WHERE name LIKE :q
-                 ORDER BY name ASC
-                 LIMIT 4'
+                'SELECT a.id, a.name, a.slug, a.avatar_url, COUNT(ma.movie_id) AS movie_count
+                 FROM actors a
+                 LEFT JOIN movie_actors ma ON ma.actor_id = a.id
+                 WHERE a.name LIKE :q1 OR a.slug LIKE :q2
+                 GROUP BY a.id
+                 ORDER BY movie_count DESC, a.name ASC
+                 LIMIT 6'
             );
-            $actStmt->execute([':q' => $like]);
+            $actStmt->execute([':q1' => $like, ':q2' => $likeSlug]);
             $actors = array_map(static fn(array $r): array => [
                 'id' => (int) $r['id'],
                 'name' => $r['name'],
                 'slug' => $r['slug'],
                 'avatar_url' => $r['avatar_url'],
+                'movie_count' => (int) $r['movie_count'],
             ], $actStmt->fetchAll());
         } catch (Throwable) {
             $actors = [];

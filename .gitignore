@@ -1,9 +1,12 @@
 # Cấu hình bí mật & biến môi trường
 backend/config/google.php
-docs/hosting_info.md
 .env
 .env.local
 .env.production
+
+# Tài liệu nội bộ & quy tắc agent (chỉ lưu local, không push lên GitHub)
+docs/
+AGENTS.md
 
 # File ảnh đại diện do người dùng tải lên (giữ lại thư mục nhờ .gitkeep)
 backend/uploads/avatars/*

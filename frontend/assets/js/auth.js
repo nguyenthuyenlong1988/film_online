@@ -355,13 +355,14 @@ function renderNavbar(options = {}) {
             </div>
         </nav>
 
-        <!-- Thanh tìm kiếm xổ nhanh cho Mobile khi bấm kính lúp -->
+        <!-- Thanh tìm kiếm xổ nhanh cho Mobile khi bấm kính lúp (có Live Search Dropdown) -->
         ${
             showSearch
                 ? `<div class="mobile-search-bar-wrap d-lg-none d-none" id="mobileSearchBarWrap">
-                       <form class="container d-flex gap-2 py-2" id="mobileSearchForm">
+                       <form class="container position-relative d-flex gap-2 py-2" id="mobileSearchForm" autocomplete="off">
                            <input type="text" class="form-control form-control-sm mobile-search-input" id="mobileSearchInput" placeholder="Tìm kiếm phim, diễn viên..." value="${escapeHtml(initialSearch)}">
                            <button type="submit" class="btn btn-sm mobile-search-submit">Tìm</button>
+                           <div class="live-search-dropdown live-search-mobile d-none" id="mobileLiveSearchDropdown" role="listbox"></div>
                        </form>
                    </div>`
                 : ''
@@ -388,9 +389,17 @@ function renderNavbar(options = {}) {
         mobileSearchForm.addEventListener('submit', (e) => {
             e.preventDefault();
             const q = (document.getElementById('mobileSearchInput')?.value || '').trim();
+            if (q) saveRecentSearch(q);
             window.location.href = q ? `index.html?search=${encodeURIComponent(q)}` : 'index.html';
         });
     }
+
+    // Gắn Live Search Dropdown cho cả thanh tìm kiếm Mobile
+    attachLiveSearchToInput({
+        inputId: 'mobileSearchInput',
+        dropdownId: 'mobileLiveSearchDropdown',
+        formId: 'mobileSearchForm',
+    });
 
     // Xử lý submit form tìm kiếm khi đang ở trang khác index.html
     const searchForm = document.getElementById('navbarSearchForm');
@@ -398,6 +407,7 @@ function renderNavbar(options = {}) {
         searchForm.addEventListener('submit', (e) => {
             e.preventDefault();
             const keyword = (document.getElementById('navbarSearchInput')?.value || '').trim();
+            if (keyword) saveRecentSearch(keyword);
             window.location.href = keyword
                 ? `index.html?search=${encodeURIComponent(keyword)}`
                 : 'index.html';
@@ -405,17 +415,91 @@ function renderNavbar(options = {}) {
     }
 }
 
+const RECENT_SEARCH_KEY = 'film_online_recent_searches';
+
+function getRecentSearches() {
+    try {
+        const raw = localStorage.getItem(RECENT_SEARCH_KEY);
+        const arr = JSON.parse(raw || '[]');
+        return Array.isArray(arr) ? arr.slice(0, 5) : [];
+    } catch {
+        return [];
+    }
+}
+
+function saveRecentSearch(keyword) {
+    const clean = String(keyword || '').trim();
+    if (clean.length < 2) return;
+    const list = getRecentSearches().filter((x) => x.toLowerCase() !== clean.toLowerCase());
+    list.unshift(clean);
+    try {
+        localStorage.setItem(RECENT_SEARCH_KEY, JSON.stringify(list.slice(0, 5)));
+    } catch {
+        // bỏ qua nếu trình duyệt chặn storage
+    }
+}
+
+function removeRecentSearch(keyword) {
+    const list = getRecentSearches().filter((x) => x !== keyword);
+    try {
+        localStorage.setItem(RECENT_SEARCH_KEY, JSON.stringify(list));
+    } catch {
+        // bỏ qua
+    }
+}
+
+function clearAllRecentSearches() {
+    try {
+        localStorage.removeItem(RECENT_SEARCH_KEY);
+    } catch {
+        // bỏ qua
+    }
+}
+
 /**
- * Live Search Autocomplete Dropdown (>= 2 ký tự, debounce 300ms) — hiển thị cả PHIM và DIỄN VIÊN
+ * Tô sáng từ khóa khớp trong chuỗi an toàn (escape HTML trước để chống XSS)
  */
+function highlightSearchMatch(text, query) {
+    const safe = escapeHtml(text || '');
+    const q = String(query || '').trim();
+    if (q.length < 2) return safe;
+    const escapedRegex = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    try {
+        return safe.replace(new RegExp(`(${escapedRegex})`, 'gi'), '<mark class="ls-highlight">$1</mark>');
+    } catch {
+        return safe;
+    }
+}
+
 function bindLiveSearchDropdown() {
-    const input = document.getElementById('navbarSearchInput');
-    const clearBtn = document.getElementById('navbarSearchClear');
-    const dropdown = document.getElementById('liveSearchDropdown');
+    attachLiveSearchToInput({
+        inputId: 'navbarSearchInput',
+        clearBtnId: 'navbarSearchClear',
+        dropdownId: 'liveSearchDropdown',
+        formId: 'navbarSearchForm',
+    });
+}
+
+/**
+ * Live Search Autocomplete chuẩn SCR-03 (Desktop & Mobile):
+ * - Lịch sử tìm kiếm gần đây (localStorage, tối đa 5)
+ * - Ngưỡng >= 2 ký tự, debounce 300ms, chống race condition bằng requestSeq
+ * - Highlight từ khóa khớp + điều hướng bàn phím ↑ / ↓ / Enter / Esc
+ */
+function attachLiveSearchToInput({ inputId, clearBtnId = '', dropdownId, formId }) {
+    const input = document.getElementById(inputId);
+    const clearBtn = clearBtnId ? document.getElementById(clearBtnId) : null;
+    const dropdown = document.getElementById(dropdownId);
     if (!input || !dropdown) return;
 
     let timer = null;
-    const hideDropdown = () => dropdown.classList.add('d-none');
+    let requestSeq = 0;
+    let activeKeyIdx = -1;
+
+    const hideDropdown = () => {
+        dropdown.classList.add('d-none');
+        activeKeyIdx = -1;
+    };
 
     const updateClearBtn = () => {
         if (clearBtn) {
@@ -423,20 +507,86 @@ function bindLiveSearchDropdown() {
         }
     };
 
-    const runSuggest = async (q) => {
-        if (q.length < 2) {
+    const getNavigableItems = () => Array.from(dropdown.querySelectorAll('a.ls-nav-item'));
+
+    const updateKeyboardHighlight = () => {
+        const items = getNavigableItems();
+        items.forEach((el, idx) => {
+            el.classList.toggle('is-kbd-active', idx === activeKeyIdx);
+            if (idx === activeKeyIdx) {
+                el.scrollIntoView({ block: 'nearest' });
+            }
+        });
+    };
+
+    const renderRecentDropdown = () => {
+        const recent = getRecentSearches();
+        if (recent.length === 0) {
             hideDropdown();
             return;
         }
+        activeKeyIdx = -1;
+        dropdown.innerHTML = `
+            <div class="live-search-group-head">
+                <span>TÌM KIẾM GẦN ĐÂY</span>
+                <button type="button" class="ls-clear-recent-btn" data-ls-clear-all="1">Xóa hết</button>
+            </div>
+            ${recent
+                .map(
+                    (kw) => `
+                        <div class="ls-recent-row">
+                            <a href="index.html?search=${encodeURIComponent(kw)}" class="ls-recent-link ls-nav-item">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                                <span>${escapeHtml(kw)}</span>
+                            </a>
+                            <button type="button" class="ls-rm-recent-btn" data-ls-rm="${escapeHtml(kw)}" aria-label="Xóa">&times;</button>
+                        </div>
+                    `
+                )
+                .join('')}
+        `;
+        dropdown.classList.remove('d-none');
+
+        dropdown.querySelector('[data-ls-clear-all]')?.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            clearAllRecentSearches();
+            hideDropdown();
+        });
+
+        dropdown.querySelectorAll('[data-ls-rm]').forEach((btn) => {
+            btn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                removeRecentSearch(btn.getAttribute('data-ls-rm') || '');
+                renderRecentDropdown();
+            });
+        });
+    };
+
+    const runSuggest = async (q) => {
+        if (q.length < 2) {
+            renderRecentDropdown();
+            return;
+        }
+        const mySeq = ++requestSeq;
         try {
             const res = await apiRequest(`/search/suggest?q=${encodeURIComponent(q)}`, 'GET', null, false, {
                 redirectOn401: false,
             });
+            if (mySeq !== requestSeq) return; // Hủy response cũ (chống race condition)
+
             const movies = Array.isArray(res.data?.movies) ? res.data.movies : [];
             const actors = Array.isArray(res.data?.actors) ? res.data.actors : [];
+            activeKeyIdx = -1;
 
             if (movies.length === 0 && actors.length === 0) {
-                dropdown.innerHTML = `<div class="live-search-empty">Không tìm thấy kết quả phù hợp cho "${escapeHtml(q)}"</div>`;
+                dropdown.innerHTML = `
+                    <div class="live-search-empty">
+                        <div class="mb-2">Không tìm thấy kết quả cho "<strong class="text-white">${escapeHtml(q)}</strong>"</div>
+                        <a href="index.html?sort=views" class="text-warning text-decoration-none small fw-semibold">Khám phá phim xem nhiều nhất &rsaquo;</a>
+                    </div>
+                `;
                 dropdown.classList.remove('d-none');
                 return;
             }
@@ -453,11 +603,11 @@ function bindLiveSearchDropdown() {
                                         : m.poster_url || 'https://placehold.co/80x120/1f1f1f/808080?text=Film'
                                 );
                                 return `
-                                    <a href="watch.html?slug=${encodeURIComponent(m.slug)}" class="live-search-item">
+                                    <a href="watch.html?slug=${encodeURIComponent(m.slug)}" class="live-search-item ls-nav-item" data-save-q="${escapeHtml(q)}">
                                         <img src="${img}" alt="${escapeHtml(m.title)}" class="live-search-thumb">
                                         <div class="live-search-info">
-                                            <div class="live-search-title">${escapeHtml(m.title)}</div>
-                                            <div class="live-search-sub">${escapeHtml(m.original_title || '')}</div>
+                                            <div class="live-search-title">${highlightSearchMatch(m.title, q)}</div>
+                                            <div class="live-search-sub">${highlightSearchMatch(m.original_title || '', q)}</div>
                                             <div class="live-search-meta">${m.release_year || 'N/A'} &bull; ${escapeHtml(m.badge_text || 'Full')}</div>
                                         </div>
                                     </a>
@@ -470,14 +620,19 @@ function bindLiveSearchDropdown() {
             const actorsHtml =
                 actors.length > 0
                     ? `
-                        <div class="live-search-group-title">DIỄN VIÊN</div>
+                        <div class="live-search-group-title mt-1">DIỄN VIÊN</div>
                         ${actors
                             .map((a) => {
                                 const initials = escapeHtml((a.name || 'A').trim().charAt(0).toUpperCase());
+                                const avatarHtml = a.avatar_url
+                                    ? `<img src="${escapeHtml(a.avatar_url)}" alt="${escapeHtml(a.name)}" class="live-search-actor-img">`
+                                    : `<span class="live-search-actor-avatar">${initials}</span>`;
+                                const cntText = a.movie_count > 0 ? `<span class="live-search-actor-count">${a.movie_count} phim &rsaquo;</span>` : '';
                                 return `
-                                    <a href="index.html?search=${encodeURIComponent(a.name)}" class="live-search-actor">
-                                        <span class="live-search-actor-avatar">${initials}</span>
-                                        <span class="live-search-actor-name">${escapeHtml(a.name)}</span>
+                                    <a href="index.html?actor=${encodeURIComponent(a.slug)}" class="live-search-actor ls-nav-item" data-save-q="${escapeHtml(q)}">
+                                        ${avatarHtml}
+                                        <span class="live-search-actor-name">${highlightSearchMatch(a.name, q)}</span>
+                                        ${cntText}
                                     </a>
                                 `;
                             })
@@ -485,10 +640,14 @@ function bindLiveSearchDropdown() {
                     `
                     : '';
 
-            dropdown.innerHTML = `${moviesHtml}${actorsHtml}<a href="index.html?search=${encodeURIComponent(q)}" class="live-search-footer">Xem tất cả kết quả cho "${escapeHtml(q)}" &rsaquo;</a>`;
+            dropdown.innerHTML = `${moviesHtml}${actorsHtml}<a href="index.html?search=${encodeURIComponent(q)}" class="live-search-footer ls-nav-item" data-save-q="${escapeHtml(q)}">Xem tất cả kết quả cho "${escapeHtml(q)}" &rsaquo;</a>`;
             dropdown.classList.remove('d-none');
+
+            dropdown.querySelectorAll('[data-save-q]').forEach((a) => {
+                a.addEventListener('click', () => saveRecentSearch(a.getAttribute('data-save-q') || q));
+            });
         } catch {
-            hideDropdown();
+            if (mySeq === requestSeq) hideDropdown();
         }
     };
 
@@ -496,6 +655,10 @@ function bindLiveSearchDropdown() {
         updateClearBtn();
         const q = input.value.trim();
         clearTimeout(timer);
+        if (q.length === 0) {
+            renderRecentDropdown();
+            return;
+        }
         if (q.length < 2) {
             hideDropdown();
             return;
@@ -504,8 +667,41 @@ function bindLiveSearchDropdown() {
     });
 
     input.addEventListener('focus', () => {
-        if (input.value.trim().length >= 2 && dropdown.innerHTML.trim() !== '') {
-            dropdown.classList.remove('d-none');
+        const q = input.value.trim();
+        if (q.length === 0) {
+            renderRecentDropdown();
+        } else if (q.length >= 2) {
+            if (dropdown.innerHTML.trim() !== '') {
+                dropdown.classList.remove('d-none');
+            } else {
+                runSuggest(q);
+            }
+        }
+    });
+
+    input.addEventListener('keydown', (e) => {
+        if (dropdown.classList.contains('d-none')) return;
+        const items = getNavigableItems();
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            hideDropdown();
+            return;
+        }
+        if (items.length === 0) return;
+
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            activeKeyIdx = (activeKeyIdx + 1) % items.length;
+            updateKeyboardHighlight();
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            activeKeyIdx = (activeKeyIdx - 1 + items.length) % items.length;
+            updateKeyboardHighlight();
+        } else if (e.key === 'Enter' && activeKeyIdx >= 0 && items[activeKeyIdx]) {
+            e.preventDefault();
+            const q = input.value.trim();
+            if (q.length >= 2) saveRecentSearch(q);
+            window.location.href = items[activeKeyIdx].href;
         }
     });
 
@@ -513,14 +709,13 @@ function bindLiveSearchDropdown() {
         clearBtn.addEventListener('click', () => {
             input.value = '';
             updateClearBtn();
-            hideDropdown();
-            input.dispatchEvent(new Event('input', { bubbles: true }));
+            renderRecentDropdown();
             input.focus();
         });
     }
 
     document.addEventListener('click', (e) => {
-        if (!e.target.closest('#navbarSearchForm')) {
+        if (!e.target.closest(`#${formId}`)) {
             hideDropdown();
         }
     });
