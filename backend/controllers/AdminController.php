@@ -115,7 +115,9 @@ class AdminController
             'description' => $row['description'],
             'poster_url' => $row['poster_url'],
             'backdrop_url' => $row['backdrop_url'] ?? null,
+            'trailer_url' => $row['trailer_url'] ?? null,
             'country' => $row['country'] ?? null,
+            'director' => $row['director'] ?? null,
             'release_year' => $row['release_year'] !== null ? (int) $row['release_year'] : null,
             'type' => $row['type'],
             'status' => $row['status'] ?? 'completed',
@@ -151,12 +153,13 @@ class AdminController
     }
 
     /**
-     * Đồng bộ danh sách topic_ids và actor_ids của 1 phim
+     * Đồng bộ danh sách topic_ids, actor_ids và tên vai diễn (actor_roles) của 1 phim
      *
      * @param array<int, mixed>|null $topicIds
      * @param array<int, mixed>|null $actorIds
+     * @param array<string|int, mixed>|null $actorRoles
      */
-    private static function syncMovieRelations(PDO $pdo, int $movieId, ?array $topicIds, ?array $actorIds): void
+    private static function syncMovieRelations(PDO $pdo, int $movieId, ?array $topicIds, ?array $actorIds, ?array $actorRoles = null): void
     {
         if ($topicIds !== null) {
             $delT = $pdo->prepare('DELETE FROM movie_topics WHERE movie_id = :mid');
@@ -170,13 +173,30 @@ class AdminController
             }
         }
         if ($actorIds !== null) {
+            // Giữ lại tên vai diễn cũ nếu client không gửi actor_roles
+            $existingRoles = [];
+            if ($actorRoles === null) {
+                $rStmt = $pdo->prepare('SELECT actor_id, character_name FROM movie_actors WHERE movie_id = :mid');
+                $rStmt->execute([':mid' => $movieId]);
+                foreach ($rStmt->fetchAll() as $r) {
+                    $existingRoles[(int) $r['actor_id']] = $r['character_name'];
+                }
+            }
+
             $delA = $pdo->prepare('DELETE FROM movie_actors WHERE movie_id = :mid');
             $delA->execute([':mid' => $movieId]);
-            $insA = $pdo->prepare('INSERT IGNORE INTO movie_actors (movie_id, actor_id) VALUES (:mid, :aid)');
+            $insA = $pdo->prepare('INSERT IGNORE INTO movie_actors (movie_id, actor_id, character_name) VALUES (:mid, :aid, :role)');
             foreach ($actorIds as $aidRaw) {
                 $aid = (int) $aidRaw;
                 if ($aid > 0) {
-                    $insA->execute([':mid' => $movieId, ':aid' => $aid]);
+                    $roleVal = null;
+                    if ($actorRoles !== null) {
+                        $rawRole = $actorRoles[(string) $aid] ?? ($actorRoles[$aid] ?? null);
+                        $roleVal = ($rawRole !== null && trim((string) $rawRole) !== '') ? mb_substr(trim((string) $rawRole), 0, 150, 'UTF-8') : null;
+                    } else {
+                        $roleVal = $existingRoles[$aid] ?? null;
+                    }
+                    $insA->execute([':mid' => $movieId, ':aid' => $aid, ':role' => $roleVal]);
                 }
             }
         }
@@ -205,11 +225,20 @@ class AdminController
         $tStmt->execute([':mid' => $movieId]);
         $topicIds = array_map('intval', $tStmt->fetchAll(PDO::FETCH_COLUMN));
 
-        $aStmt = $pdo->prepare('SELECT actor_id FROM movie_actors WHERE movie_id = :mid');
+        $aStmt = $pdo->prepare('SELECT actor_id, character_name FROM movie_actors WHERE movie_id = :mid');
         $aStmt->execute([':mid' => $movieId]);
-        $actorIds = array_map('intval', $aStmt->fetchAll(PDO::FETCH_COLUMN));
+        $actorIds = [];
+        $actorRoles = [];
+        foreach ($aStmt->fetchAll() as $row) {
+            $aid = (int) $row['actor_id'];
+            $actorIds[] = $aid;
+            $actorRoles[(string) $aid] = $row['character_name'] ?? '';
+        }
 
-        Response::success('Lấy chi tiết phim thành công', self::formatMovie($movie, $topicIds, $actorIds));
+        $payload = self::formatMovie($movie, $topicIds, $actorIds);
+        $payload['actor_roles'] = (object) $actorRoles;
+
+        Response::success('Lấy chi tiết phim thành công', $payload);
     }
 
     /**
@@ -276,9 +305,15 @@ class AdminController
         $description = isset($body['description']) ? trim((string) $body['description']) : null;
         $posterUrl = self::normalizeImageUrl(isset($body['poster_url']) ? (string) $body['poster_url'] : null, 1000);
         $backdropUrl = self::normalizeImageUrl(isset($body['backdrop_url']) ? (string) $body['backdrop_url'] : null, 1600);
+        $trailerUrl = isset($body['trailer_url']) && trim((string) $body['trailer_url']) !== ''
+            ? trim((string) $body['trailer_url'])
+            : null;
         $country = isset($body['country']) && trim((string) $body['country']) !== ''
             ? trim((string) $body['country'])
             : 'Mỹ';
+        $director = isset($body['director']) && trim((string) $body['director']) !== ''
+            ? trim((string) $body['director'])
+            : null;
         $releaseYearRaw = $body['release_year'] ?? null;
         $type = trim((string) ($body['type'] ?? 'single'));
         $status = trim((string) ($body['status'] ?? 'completed'));
@@ -288,6 +323,7 @@ class AdminController
         $isFeatured = !empty($body['is_featured']) ? 1 : 0;
         $topicIds = isset($body['topic_ids']) && is_array($body['topic_ids']) ? $body['topic_ids'] : [];
         $actorIds = isset($body['actor_ids']) && is_array($body['actor_ids']) ? $body['actor_ids'] : [];
+        $actorRoles = isset($body['actor_roles']) && is_array($body['actor_roles']) ? $body['actor_roles'] : null;
 
         if (!in_array($status, ['upcoming', 'ongoing', 'completed'], true)) {
             $status = 'completed';
@@ -335,8 +371,8 @@ class AdminController
         $pdo->beginTransaction();
         try {
             $insertStmt = $pdo->prepare(
-                'INSERT INTO movies (category_id, title, original_title, slug, description, poster_url, backdrop_url, country, release_year, type, status, language_type, imdb_rating, tmdb_rating, is_featured)
-                 VALUES (:category_id, :title, :original_title, :slug, :description, :poster_url, :backdrop_url, :country, :release_year, :type, :status, :language_type, :imdb_rating, :tmdb_rating, :is_featured)'
+                'INSERT INTO movies (category_id, title, original_title, slug, description, poster_url, backdrop_url, trailer_url, country, director, release_year, type, status, language_type, imdb_rating, tmdb_rating, is_featured)
+                 VALUES (:category_id, :title, :original_title, :slug, :description, :poster_url, :backdrop_url, :trailer_url, :country, :director, :release_year, :type, :status, :language_type, :imdb_rating, :tmdb_rating, :is_featured)'
             );
             $insertStmt->execute([
                 ':category_id' => $categoryId,
@@ -346,7 +382,9 @@ class AdminController
                 ':description' => $description !== '' ? $description : null,
                 ':poster_url' => $posterUrl !== '' ? $posterUrl : null,
                 ':backdrop_url' => $backdropUrl !== '' ? $backdropUrl : null,
+                ':trailer_url' => $trailerUrl,
                 ':country' => $country,
+                ':director' => $director,
                 ':release_year' => $releaseYear,
                 ':type' => $type,
                 ':status' => $status,
@@ -357,7 +395,7 @@ class AdminController
             ]);
 
             $newId = (int) $pdo->lastInsertId();
-            self::syncMovieRelations($pdo, $newId, $topicIds, $actorIds);
+            self::syncMovieRelations($pdo, $newId, $topicIds, $actorIds, $actorRoles);
             $pdo->commit();
         } catch (Throwable $e) {
             $pdo->rollBack();
@@ -423,9 +461,17 @@ class AdminController
             ? self::normalizeImageUrl($body['backdrop_url'] !== null ? (string) $body['backdrop_url'] : null, 1600)
             : ($existing['backdrop_url'] ?? null);
 
+        $trailerUrl = array_key_exists('trailer_url', $body)
+            ? (trim((string) ($body['trailer_url'] ?? '')) !== '' ? trim((string) $body['trailer_url']) : null)
+            : ($existing['trailer_url'] ?? null);
+
         $country = array_key_exists('country', $body)
             ? (trim((string) $body['country']) !== '' ? trim((string) $body['country']) : 'Mỹ')
             : ($existing['country'] ?? 'Mỹ');
+
+        $director = array_key_exists('director', $body)
+            ? (trim((string) ($body['director'] ?? '')) !== '' ? trim((string) $body['director']) : null)
+            : ($existing['director'] ?? null);
 
         $type = array_key_exists('type', $body)
             ? trim((string) $body['type'])
@@ -459,6 +505,7 @@ class AdminController
 
         $topicIds = array_key_exists('topic_ids', $body) && is_array($body['topic_ids']) ? $body['topic_ids'] : null;
         $actorIds = array_key_exists('actor_ids', $body) && is_array($body['actor_ids']) ? $body['actor_ids'] : null;
+        $actorRoles = array_key_exists('actor_roles', $body) && is_array($body['actor_roles']) ? $body['actor_roles'] : null;
 
         $releaseYear = $existing['release_year'] !== null ? (int) $existing['release_year'] : null;
         if (array_key_exists('release_year', $body)) {
@@ -504,7 +551,9 @@ class AdminController
                      description = :description,
                      poster_url = :poster_url,
                      backdrop_url = :backdrop_url,
+                     trailer_url = :trailer_url,
                      country = :country,
+                     director = :director,
                      release_year = :release_year,
                      type = :type,
                      status = :status,
@@ -522,7 +571,9 @@ class AdminController
                 ':description' => $description,
                 ':poster_url' => $posterUrl,
                 ':backdrop_url' => $backdropUrl,
+                ':trailer_url' => $trailerUrl,
                 ':country' => $country,
+                ':director' => $director,
                 ':release_year' => $releaseYear,
                 ':type' => $type,
                 ':status' => $status,
@@ -532,7 +583,7 @@ class AdminController
                 ':is_featured' => $isFeatured,
                 ':id' => $movieId,
             ]);
-            self::syncMovieRelations($pdo, $movieId, $topicIds, $actorIds);
+            self::syncMovieRelations($pdo, $movieId, $topicIds, $actorIds, $actorRoles);
             $pdo->commit();
         } catch (Throwable $e) {
             $pdo->rollBack();
@@ -1324,6 +1375,8 @@ class AdminController
                 u.username,
                 u.avatar_url,
                 c.content,
+                c.is_spoiler,
+                c.gif_url,
                 c.created_at
              FROM comments c
              INNER JOIN users u ON u.id = c.user_id
@@ -1349,6 +1402,8 @@ class AdminController
             'username' => $row['username'],
             'avatar_url' => $row['avatar_url'],
             'content' => $row['content'],
+            'is_spoiler' => (int) ($row['is_spoiler'] ?? 0),
+            'gif_url' => $row['gif_url'] ?? null,
             'created_at' => $row['created_at'],
         ], $rows);
 
@@ -1718,5 +1773,146 @@ class AdminController
             Response::error('Không tìm thấy diễn viên để xóa', 404);
         }
         Response::success('Xóa diễn viên thành công', ['id' => $actorId]);
+    }
+
+    // ========================================================================
+    // HỘP THƯ BÁO LỖI PHÁT PHIM (EPISODE REPORTS)
+    // ========================================================================
+
+    /**
+     * GET /api/admin/reports?status=all|pending|resolved&page=1&limit=20
+     */
+    public static function getReports(): void
+    {
+        AuthMiddleware::requireAdmin();
+        $statusFilter = trim((string) ($_GET['status'] ?? 'all'));
+        $page = max(1, (int) ($_GET['page'] ?? 1));
+        $limit = min(100, max(1, (int) ($_GET['limit'] ?? 20)));
+
+        $pdo = Database::getConnection();
+        $pendingCount = (int) $pdo->query("SELECT COUNT(*) FROM episode_reports WHERE status = 'pending'")->fetchColumn();
+
+        $where = '';
+        $params = [];
+        if (in_array($statusFilter, ['pending', 'resolved'], true)) {
+            $where = 'WHERE r.status = :status';
+            $params[':status'] = $statusFilter;
+        }
+
+        $cntStmt = $pdo->prepare("SELECT COUNT(*) FROM episode_reports r {$where}");
+        $cntStmt->execute($params);
+        $totalItems = (int) $cntStmt->fetchColumn();
+
+        $offset = ($page - 1) * $limit;
+        $stmt = $pdo->prepare(
+            "SELECT
+                r.id,
+                r.movie_id,
+                m.title AS movie_title,
+                m.slug AS movie_slug,
+                r.episode_id,
+                e.episode_number,
+                e.title AS episode_title,
+                r.user_id,
+                u.username,
+                r.reason,
+                r.note,
+                r.status,
+                r.created_at
+             FROM episode_reports r
+             INNER JOIN movies m ON m.id = r.movie_id
+             INNER JOIN episodes e ON e.id = r.episode_id
+             LEFT JOIN users u ON u.id = r.user_id
+             {$where}
+             ORDER BY (r.status = 'pending') DESC, r.created_at DESC, r.id DESC
+             LIMIT :limit OFFSET :offset"
+        );
+        foreach ($params as $k => $v) {
+            $stmt->bindValue($k, $v, PDO::PARAM_STR);
+        }
+        $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+        $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+        $stmt->execute();
+
+        $items = array_map(static fn(array $r): array => [
+            'id' => (int) $r['id'],
+            'movie_id' => (int) $r['movie_id'],
+            'movie_title' => $r['movie_title'],
+            'movie_slug' => $r['movie_slug'],
+            'episode_id' => (int) $r['episode_id'],
+            'episode_number' => (int) $r['episode_number'],
+            'episode_title' => $r['episode_title'],
+            'username' => $r['username'] ?: 'Khách',
+            'reason' => $r['reason'],
+            'note' => $r['note'],
+            'status' => $r['status'],
+            'created_at' => $r['created_at'],
+        ], $stmt->fetchAll());
+
+        Response::success('Lấy danh sách báo lỗi thành công', [
+            'pending_count' => $pendingCount,
+            'items' => $items,
+            'pagination' => [
+                'page' => $page,
+                'limit' => $limit,
+                'total_items' => $totalItems,
+                'total_pages' => $totalItems > 0 ? (int) ceil($totalItems / $limit) : 0,
+            ],
+        ]);
+    }
+
+    /**
+     * PUT /api/admin/reports/{id}/status
+     */
+    public static function updateReportStatus(string $idParam): void
+    {
+        AuthMiddleware::requireAdmin();
+        if (!ctype_digit($idParam) || (int) $idParam <= 0) {
+            Response::error('ID báo lỗi không hợp lệ', 400);
+        }
+        $id = (int) $idParam;
+        $body = self::getJsonBody();
+        $status = trim((string) ($body['status'] ?? 'resolved'));
+        if (!in_array($status, ['pending', 'resolved'], true)) {
+            Response::error('Trạng thái không hợp lệ (pending | resolved)', 400);
+        }
+
+        $pdo = Database::getConnection();
+        $stmt = $pdo->prepare('UPDATE episode_reports SET status = :st WHERE id = :id');
+        $stmt->execute([':st' => $status, ':id' => $id]);
+        if ($stmt->rowCount() === 0) {
+            $chk = $pdo->prepare('SELECT 1 FROM episode_reports WHERE id = :id LIMIT 1');
+            $chk->execute([':id' => $id]);
+            if (!$chk->fetchColumn()) {
+                Response::error('Không tìm thấy báo lỗi', 404);
+            }
+        }
+
+        $pendingCount = (int) $pdo->query("SELECT COUNT(*) FROM episode_reports WHERE status = 'pending'")->fetchColumn();
+        Response::success('Đã cập nhật trạng thái báo lỗi', [
+            'id' => $id,
+            'status' => $status,
+            'pending_count' => $pendingCount,
+        ]);
+    }
+
+    /**
+     * DELETE /api/admin/reports/{id}
+     */
+    public static function deleteReport(string $idParam): void
+    {
+        AuthMiddleware::requireAdmin();
+        if (!ctype_digit($idParam) || (int) $idParam <= 0) {
+            Response::error('ID báo lỗi không hợp lệ', 400);
+        }
+        $id = (int) $idParam;
+        $pdo = Database::getConnection();
+        $stmt = $pdo->prepare('DELETE FROM episode_reports WHERE id = :id');
+        $stmt->execute([':id' => $id]);
+        if ($stmt->rowCount() === 0) {
+            Response::error('Không tìm thấy báo lỗi để xóa', 404);
+        }
+        $pendingCount = (int) $pdo->query("SELECT COUNT(*) FROM episode_reports WHERE status = 'pending'")->fetchColumn();
+        Response::success('Đã xóa báo lỗi', ['id' => $id, 'pending_count' => $pendingCount]);
     }
 }

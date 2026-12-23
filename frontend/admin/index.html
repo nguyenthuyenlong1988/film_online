@@ -53,6 +53,11 @@
                     <span>💬</span>
                     <span>Bình luận</span>
                 </button>
+                <button type="button" class="admin-nav-btn" data-admin-section="reports">
+                    <span>🐞</span>
+                    <span>Báo lỗi</span>
+                    <span id="adminReportsPendingBadge" class="badge bg-warning text-dark ms-auto d-none">0</span>
+                </button>
             </nav>
 
             <div class="admin-sidebar-footer">
@@ -605,6 +610,48 @@
                         </div>
                     </div>
                 </section>
+
+                <!-- SECTION 5: HỘP THƯ BÁO LỖI PHÁT PHIM -->
+                <section id="section-reports" class="admin-section d-none">
+                    <div class="admin-panel-card">
+                        <div class="p-3 p-md-4 border-bottom border-secondary border-opacity-25">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                                <div>
+                                    <h2 class="h6 fw-bold mb-0">Hộp thư báo lỗi phát phim</h2>
+                                    <div class="small text-secondary" id="adminReportsCountText">Đang tải...</div>
+                                </div>
+                                <div class="d-flex gap-2">
+                                    <select id="adminFilterReportStatus" class="form-select form-select-sm form-select-dark" style="width: 170px;">
+                                        <option value="all">Tất cả trạng thái</option>
+                                        <option value="pending">Chờ xử lý</option>
+                                        <option value="resolved">Đã xử lý</option>
+                                    </select>
+                                    <button type="button" class="btn btn-sm btn-dark-subtle" id="btnAdminRefreshReports">Làm mới</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="table-responsive">
+                            <table class="admin-table">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 220px;">Phim &amp; Tập lỗi</th>
+                                        <th style="width: 130px;">Người báo</th>
+                                        <th>Lý do &amp; Ghi chú</th>
+                                        <th style="width: 120px;">Trạng thái</th>
+                                        <th style="width: 145px;">Thời gian</th>
+                                        <th class="text-end" style="width: 185px;">Thao tác</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="adminReportsTableBody">
+                                    <tr>
+                                        <td colspan="6" class="text-center py-5 text-secondary">Chưa tải dữ liệu báo lỗi...</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
             </main>
         </div>
     </div>
@@ -711,6 +758,16 @@
                                 </div>
                             </div>
 
+                            <!-- Trường bổ sung phục vụ Chi tiết phim SCR-04 -->
+                            <div class="col-12 col-md-6">
+                                <label for="movieFormDirector" class="form-label small text-secondary">Đạo diễn</label>
+                                <input type="text" id="movieFormDirector" class="form-control form-control-dark" placeholder="VD: James Cameron">
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label for="movieFormTrailer" class="form-label small text-secondary">Link Trailer YouTube</label>
+                                <input type="url" id="movieFormTrailer" class="form-control form-control-dark" placeholder="https://www.youtube.com/watch?v=...">
+                            </div>
+
                             <!-- Multi-select gắn Chủ đề & Diễn viên -->
                             <div class="col-12 col-md-6">
                                 <label class="form-label small text-secondary mb-1">Gắn Chủ đề (hiển thị ở "Bạn đang quan tâm gì?")</label>
@@ -719,10 +776,16 @@
                                 </div>
                             </div>
                             <div class="col-12 col-md-6">
-                                <label class="form-label small text-secondary mb-1">Gắn Diễn viên (hiển thị ở Live Search)</label>
+                                <label class="form-label small text-secondary mb-1">Gắn Diễn viên (hiển thị ở Live Search &amp; SCR-04)</label>
                                 <div id="movieFormActorsBox" class="admin-chip-picker">
                                     <span class="small text-secondary">Đang tải diễn viên...</span>
                                 </div>
+                            </div>
+
+                            <!-- Nhập tên vai diễn cho các diễn viên đã chọn -->
+                            <div class="col-12 d-none" id="movieFormActorRolesWrap">
+                                <label class="form-label small text-secondary mb-1">Tên vai diễn (hiển thị ở Tab Diễn viên trang Chi tiết phim)</label>
+                                <div id="movieFormActorRolesBox" class="row g-2"></div>
                             </div>
 
                             <!-- Poster URL + Preview 2:3 -->
@@ -864,6 +927,6 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="../js/config.js?v=1"></script>
     <script src="../assets/js/api.js?v=4"></script>
-    <script src="assets/js/admin.js?v=9"></script>
+    <script src="assets/js/admin.js?v=12"></script>
 </body>
 </html>

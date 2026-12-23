@@ -359,24 +359,114 @@ class PublicController
             }
         }
 
+        // Lấy danh sách chủ đề của phim
+        $topics = [];
+        try {
+            $tStmt = $pdo->prepare(
+                'SELECT t.id, t.name, t.slug
+                 FROM movie_topics mt
+                 INNER JOIN topics t ON t.id = mt.topic_id
+                 WHERE mt.movie_id = :movie_id
+                 ORDER BY t.sort_order ASC, t.id ASC'
+            );
+            $tStmt->execute([':movie_id' => $movieId]);
+            $topics = array_map(static fn(array $r): array => [
+                'id' => (int) $r['id'],
+                'name' => $r['name'],
+                'slug' => $r['slug'],
+            ], $tStmt->fetchAll());
+        } catch (Throwable) {
+            $topics = [];
+        }
+
+        // Lấy danh sách diễn viên kèm tên vai diễn
+        $actors = [];
+        try {
+            $aStmt = $pdo->prepare(
+                'SELECT a.id, a.name, a.slug, a.avatar_url, ma.character_name
+                 FROM movie_actors ma
+                 INNER JOIN actors a ON a.id = ma.actor_id
+                 WHERE ma.movie_id = :movie_id'
+            );
+            $aStmt->execute([':movie_id' => $movieId]);
+            $actors = array_map(static fn(array $r): array => [
+                'id' => (int) $r['id'],
+                'name' => $r['name'],
+                'slug' => $r['slug'],
+                'avatar_url' => $r['avatar_url'] ?? null,
+                'character_name' => $r['character_name'] ?? null,
+            ], $aStmt->fetchAll());
+        } catch (Throwable) {
+            $actors = [];
+        }
+
+        // Đếm số lượng bình luận của phim
+        $cmtCountStmt = $pdo->prepare('SELECT COUNT(*) FROM comments WHERE movie_id = :movie_id');
+        $cmtCountStmt->execute([':movie_id' => $movieId]);
+        $commentsCount = (int) $cmtCountStmt->fetchColumn();
+
+        // Lấy 12 phim đề xuất (ưu tiên cùng thể loại / quốc gia)
+        $relatedStmt = $pdo->prepare(
+            'SELECT
+                m.*,
+                c.name AS category_name,
+                c.slug AS category_slug,
+                COALESCE(MAX(e.episode_number), 1) AS latest_episode,
+                COUNT(e.id) AS episode_count
+             FROM movies m
+             INNER JOIN categories c ON c.id = m.category_id
+             LEFT JOIN episodes e ON e.movie_id = m.id
+             WHERE m.id <> :movie_id
+             GROUP BY m.id
+             ORDER BY (m.category_id = :cat_id) DESC, (m.country = :country) DESC, m.views DESC, m.id DESC
+             LIMIT 12'
+        );
+        $relatedStmt->bindValue(':movie_id', $movieId, PDO::PARAM_INT);
+        $relatedStmt->bindValue(':cat_id', (int) $movie['category_id'], PDO::PARAM_INT);
+        $relatedStmt->bindValue(':country', (string) ($movie['country'] ?? 'Mỹ'), PDO::PARAM_STR);
+        $relatedStmt->execute();
+        $relatedMovies = array_map(
+            static fn(array $r): array => self::formatHomeMovie($r),
+            $relatedStmt->fetchAll()
+        );
+
+        // Tính thời lượng phim (phút) dựa trên tập đầu tiên (nếu có)
+        $durationMinutes = null;
+        if (!empty($episodes) && $episodes[0]['duration_seconds'] > 0) {
+            $durationMinutes = (int) round($episodes[0]['duration_seconds'] / 60);
+        }
+
         Response::success('Lấy chi tiết phim thành công', [
             'id' => $movieId,
             'category_id' => (int) $movie['category_id'],
             'category_name' => $movie['category_name'],
             'category_slug' => $movie['category_slug'],
             'title' => $movie['title'],
+            'original_title' => $movie['original_title'] ?? null,
             'slug' => $movie['slug'],
             'description' => $movie['description'],
             'poster_url' => $movie['poster_url'],
             'backdrop_url' => $movie['backdrop_url'] ?? null,
+            'trailer_url' => $movie['trailer_url'] ?? null,
             'country' => $movie['country'] ?? null,
+            'director' => $movie['director'] ?? null,
             'release_year' => $movie['release_year'] !== null ? (int) $movie['release_year'] : null,
             'type' => $movie['type'],
+            'status' => $movie['status'] ?? 'completed',
+            'language_type' => $movie['language_type'] ?? 'vietsub',
+            'imdb_rating' => isset($movie['imdb_rating']) && $movie['imdb_rating'] !== null ? (float) $movie['imdb_rating'] : null,
+            'tmdb_rating' => isset($movie['tmdb_rating']) && $movie['tmdb_rating'] !== null ? (float) $movie['tmdb_rating'] : null,
+            'is_featured' => isset($movie['is_featured']) ? (int) $movie['is_featured'] : 0,
             'views' => (int) $movie['views'],
+            'duration_minutes' => $durationMinutes,
+            'comments_count' => $commentsCount,
             'created_at' => $movie['created_at'],
             'is_favorite' => $isFavorite,
             'watch_progress' => $watchProgress,
+            'topics' => $topics,
+            'actors' => $actors,
             'episodes' => $episodes,
+            'related_movies' => $relatedMovies,
         ]);
     }
 
@@ -444,21 +534,28 @@ class PublicController
         $countStmt->execute([':movie_id' => $movieId]);
         $totalItems = (int) $countStmt->fetchColumn();
 
+        $sort = strtolower(trim((string) ($_GET['sort'] ?? 'latest')));
+        $orderSql = $sort === 'popular'
+            ? 'CHAR_LENGTH(c.content) DESC, c.created_at DESC, c.id DESC'
+            : 'c.created_at DESC, c.id DESC';
+
         $offset = ($page - 1) * $limit;
         $stmt = $pdo->prepare(
-            'SELECT
+            "SELECT
                 c.id,
                 c.movie_id,
                 c.user_id,
                 u.username,
                 u.avatar_url,
                 c.content,
+                c.is_spoiler,
+                c.gif_url,
                 c.created_at
              FROM comments c
              INNER JOIN users u ON u.id = c.user_id
              WHERE c.movie_id = :movie_id
-             ORDER BY c.created_at DESC, c.id DESC
-             LIMIT :limit OFFSET :offset'
+             ORDER BY {$orderSql}
+             LIMIT :limit OFFSET :offset"
         );
         $stmt->bindValue(':movie_id', $movieId, PDO::PARAM_INT);
         $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
@@ -473,6 +570,8 @@ class PublicController
             'username' => $row['username'],
             'avatar_url' => $row['avatar_url'],
             'content' => $row['content'],
+            'is_spoiler' => (int) ($row['is_spoiler'] ?? 0),
+            'gif_url' => $row['gif_url'] ?? null,
             'created_at' => $row['created_at'],
         ], $rows);
 
@@ -871,5 +970,64 @@ class PublicController
             'cinema_movies' => $cinemaMovies,
             'anime_spotlight' => $animeSpotlight,
         ]);
+    }
+
+    /**
+     * POST /api/episodes/{id}/report
+     * Cho phép cả khách lẫn thành viên gửi báo lỗi phát phim trực tiếp về hộp thư Admin
+     */
+    public static function reportEpisode(string $episodeIdParam): void
+    {
+        if (!ctype_digit($episodeIdParam) || (int) $episodeIdParam <= 0) {
+            Response::error('ID tập phim không hợp lệ', 400);
+        }
+        $episodeId = (int) $episodeIdParam;
+
+        $raw = file_get_contents('php://input');
+        $body = $raw !== false && $raw !== '' ? json_decode($raw, true) : [];
+        if (!is_array($body)) {
+            $body = [];
+        }
+
+        $reason = trim((string) ($body['reason'] ?? ''));
+        $note = isset($body['note']) ? trim((string) $body['note']) : null;
+        if ($reason === '') {
+            Response::error('Vui lòng chọn lý do báo lỗi', 400);
+        }
+        $reason = mb_substr($reason, 0, 120, 'UTF-8');
+        if ($note !== null && $note !== '') {
+            $note = mb_substr($note, 0, 500, 'UTF-8');
+        } else {
+            $note = null;
+        }
+
+        $pdo = Database::getConnection();
+        $epStmt = $pdo->prepare('SELECT id, movie_id FROM episodes WHERE id = :id LIMIT 1');
+        $epStmt->execute([':id' => $episodeId]);
+        $ep = $epStmt->fetch();
+        if (!$ep) {
+            Response::error('Không tìm thấy tập phim', 404);
+        }
+
+        $authUser = AuthMiddleware::optionalAuthenticate();
+        $userId = $authUser !== null ? (int) $authUser['user_id'] : null;
+
+        $ins = $pdo->prepare(
+            'INSERT INTO episode_reports (movie_id, episode_id, user_id, reason, note, status)
+             VALUES (:movie_id, :episode_id, :user_id, :reason, :note, :status)'
+        );
+        $ins->execute([
+            ':movie_id' => (int) $ep['movie_id'],
+            ':episode_id' => $episodeId,
+            ':user_id' => $userId,
+            ':reason' => $reason,
+            ':note' => $note,
+            ':status' => 'pending',
+        ]);
+
+        Response::success('Đã gửi báo lỗi tới quản trị viên. Cảm ơn bạn đã đóng góp!', [
+            'id' => (int) $pdo->lastInsertId(),
+            'status' => 'pending',
+        ], 201);
     }
 }

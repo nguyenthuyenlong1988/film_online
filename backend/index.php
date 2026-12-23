@@ -148,6 +148,7 @@ $router->get('/api/movies', fn() => PublicController::getMovies());
 $router->get('/api/movies/{slug}', fn(array $params) => PublicController::getMovieBySlug($params['slug']));
 $router->post('/api/movies/{id}/view', fn(array $params) => PublicController::incrementView($params['id']));
 $router->get('/api/movies/{id}/comments', fn(array $params) => PublicController::getComments($params['id']));
+$router->post('/api/episodes/{id}/report', fn(array $params) => PublicController::reportEpisode($params['id']));
 
 // ============================================================================
 // NHÓM B: API XÁC THỰC & HỒ SƠ CÁ NHÂN (AUTH & USER PROFILE)
@@ -202,5 +203,8 @@ $router->get('/api/admin/actors', fn() => AdminController::getActors());
 $router->post('/api/admin/actors', fn() => AdminController::createActor());
 $router->put('/api/admin/actors/{id}', fn(array $params) => AdminController::updateActor($params['id']));
 $router->delete('/api/admin/actors/{id}', fn(array $params) => AdminController::deleteActor($params['id']));
+$router->get('/api/admin/reports', fn() => AdminController::getReports());
+$router->put('/api/admin/reports/{id}/status', fn(array $params) => AdminController::updateReportStatus($params['id']));
+$router->delete('/api/admin/reports/{id}', fn(array $params) => AdminController::deleteReport($params['id']));
 
 $router->dispatch();

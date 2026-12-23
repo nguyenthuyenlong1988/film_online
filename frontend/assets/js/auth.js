@@ -603,7 +603,7 @@ function attachLiveSearchToInput({ inputId, clearBtnId = '', dropdownId, formId 
                                         : m.poster_url || 'https://placehold.co/80x120/1f1f1f/808080?text=Film'
                                 );
                                 return `
-                                    <a href="watch.html?slug=${encodeURIComponent(m.slug)}" class="live-search-item ls-nav-item" data-save-q="${escapeHtml(q)}">
+                                    <a href="movie.html?slug=${encodeURIComponent(m.slug)}" class="live-search-item ls-nav-item" data-save-q="${escapeHtml(q)}">
                                         <img src="${img}" alt="${escapeHtml(m.title)}" class="live-search-thumb">
                                         <div class="live-search-info">
                                             <div class="live-search-title">${highlightSearchMatch(m.title, q)}</div>

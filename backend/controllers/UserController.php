@@ -297,13 +297,22 @@ class UserController
         $movieId = (int) $movieIdParam;
         $body = self::getJsonBody();
         $content = trim((string) ($body['content'] ?? ''));
-
-        if ($content === '') {
-            Response::error('Nội dung bình luận không được để trống', 400);
+        $isSpoiler = !empty($body['is_spoiler']) ? 1 : 0;
+        $gifUrlRaw = isset($body['gif_url']) ? trim((string) $body['gif_url']) : '';
+        $gifUrl = null;
+        if ($gifUrlRaw !== '') {
+            if (!preg_match('#^https?://#i', $gifUrlRaw) || mb_strlen($gifUrlRaw, 'UTF-8') > 500) {
+                Response::error('Đường dẫn ảnh GIF không hợp lệ (chỉ chấp nhận http/https)', 400);
+            }
+            $gifUrl = $gifUrlRaw;
         }
 
-        if (mb_strlen($content, 'UTF-8') > 2000) {
-            Response::error('Nội dung bình luận tối đa 2000 ký tự', 400);
+        if ($content === '' && $gifUrl === null) {
+            Response::error('Nội dung bình luận hoặc ảnh GIF không được để trống', 400);
+        }
+
+        if (mb_strlen($content, 'UTF-8') > 1000) {
+            Response::error('Nội dung bình luận tối đa 1000 ký tự', 400);
         }
 
         $pdo = Database::getConnection();
@@ -315,13 +324,15 @@ class UserController
         }
 
         $insertStmt = $pdo->prepare(
-            'INSERT INTO comments (movie_id, user_id, content)
-             VALUES (:movie_id, :user_id, :content)'
+            'INSERT INTO comments (movie_id, user_id, content, is_spoiler, gif_url)
+             VALUES (:movie_id, :user_id, :content, :is_spoiler, :gif_url)'
         );
         $insertStmt->execute([
             ':movie_id' => $movieId,
             ':user_id' => $userId,
             ':content' => $content,
+            ':is_spoiler' => $isSpoiler,
+            ':gif_url' => $gifUrl,
         ]);
 
         $commentId = (int) $pdo->lastInsertId();
@@ -334,6 +345,8 @@ class UserController
                 u.username,
                 u.avatar_url,
                 c.content,
+                c.is_spoiler,
+                c.gif_url,
                 c.created_at
              FROM comments c
              INNER JOIN users u ON u.id = c.user_id
@@ -350,6 +363,8 @@ class UserController
             'username' => $comment['username'],
             'avatar_url' => $comment['avatar_url'],
             'content' => $comment['content'],
+            'is_spoiler' => (int) ($comment['is_spoiler'] ?? 0),
+            'gif_url' => $comment['gif_url'] ?? null,
             'created_at' => $comment['created_at'],
         ], 201);
     }

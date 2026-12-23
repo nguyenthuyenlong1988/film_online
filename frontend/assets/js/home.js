@@ -226,6 +226,7 @@ function renderHeroSection(featured) {
                 )
             );
             const watchUrl = `watch.html?slug=${encodeURIComponent(movie.slug)}`;
+            const detailUrl = `movie.html?slug=${encodeURIComponent(movie.slug)}`;
             const typeLabel = movie.type === 'series' ? 'Phim bộ' : 'Phim lẻ';
             const yearText = movie.release_year || 'N/A';
             const statusText =
@@ -278,7 +279,7 @@ function renderHeroSection(featured) {
                                         </button>
                                         <span class="hero-action-divider"></span>
                                         <a
-                                            href="${watchUrl}"
+                                            href="${detailUrl}"
                                             class="hero-icon-btn"
                                             title="Chi tiết phim"
                                             aria-label="Chi tiết phim"
@@ -722,7 +723,7 @@ function renderRegionalShelves(shelves) {
                             'https://placehold.co/640x360/1f1f1f/808080?text=No+Image'
                         )
                     );
-                    const watchUrl = `watch.html?slug=${encodeURIComponent(movie.slug)}`;
+                    const watchUrl = `movie.html?slug=${encodeURIComponent(movie.slug)}`;
                     const badge = formatAudioEpisodeBadge(movie);
                     const sub =
                         movie.original_title && movie.original_title !== movie.title
@@ -837,7 +838,7 @@ function renderCommunitySection(community) {
         );
         return `
             <li>
-                <a href="watch.html?slug=${encodeURIComponent(m.slug)}" class="rank-movie-link">
+                <a href="movie.html?slug=${encodeURIComponent(m.slug)}" class="rank-movie-link">
                     <span class="rank-idx">${i + 1}.</span>
                     <span class="rank-trend-up" aria-hidden="true">&#8599;</span>
                     <img src="${poster}" alt="${escapeHtml(m.title)}" class="rank-mini-poster" loading="lazy">
@@ -886,7 +887,7 @@ function renderPosterShelfSection(sectionId, trackId, items, options = {}) {
             const poster = escapeHtml(
                 resolveImgUrl(movie.poster_url, 'https://placehold.co/300x450/1f1f1f/808080?text=No+Poster')
             );
-            const watchUrl = `watch.html?slug=${encodeURIComponent(movie.slug)}`;
+            const watchUrl = `movie.html?slug=${encodeURIComponent(movie.slug)}`;
             const badge = formatAudioEpisodeBadge(movie);
             const orig =
                 movie.original_title && movie.original_title !== movie.title
@@ -936,7 +937,7 @@ function renderTop10Section(sectionId, trackId, items) {
             const poster = escapeHtml(
                 resolveImgUrl(movie.poster_url, 'https://placehold.co/300x450/1f1f1f/808080?text=No+Poster')
             );
-            const watchUrl = `watch.html?slug=${encodeURIComponent(movie.slug)}`;
+            const watchUrl = `movie.html?slug=${encodeURIComponent(movie.slug)}`;
             const badge = formatAudioEpisodeBadge(movie);
             const statusText = movie.status === 'ongoing' ? 'Đang phát' : 'Hoàn tất';
             const orig =
@@ -1029,7 +1030,7 @@ function renderAnimeSpotlight(items) {
             m.backdrop_url || m.poster_url,
             'https://placehold.co/1280x720/1a1a1a/555'
         );
-        const watchUrl = `watch.html?slug=${encodeURIComponent(m.slug)}`;
+        const watchUrl = `movie.html?slug=${encodeURIComponent(m.slug)}`;
         if (stageLink) stageLink.href = watchUrl;
         if (bgEl) bgEl.style.backgroundImage = `url('${bgUrl.replace(/'/g, "\\'")}')`;
         if (titleEl) titleEl.textContent = m.title || '';
@@ -1448,7 +1449,7 @@ async function loadMovies() {
                         : [movie.category_name, movie.release_year].filter(Boolean).join(' • ');
 
                 return `
-                    <a href="watch.html?slug=${encodeURIComponent(movie.slug)}" class="catalog-poster-card tophim-catalog-card">
+                    <a href="movie.html?slug=${encodeURIComponent(movie.slug)}" class="catalog-poster-card tophim-catalog-card">
                         <div class="catalog-poster-thumb">
                             <img src="${poster}" alt="${escapeHtml(movie.title)}" loading="lazy">
                             ${ratingHtml}

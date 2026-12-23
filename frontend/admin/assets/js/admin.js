@@ -54,6 +54,12 @@ const adminState = {
         totalItems: 0,
         loaded: false,
     },
+    reports: {
+        items: [],
+        status: 'all',
+        pendingCount: 0,
+        loaded: false,
+    },
 };
 
 let adminSearchTimer = null;
@@ -619,7 +625,63 @@ function hideMovieFormError() {
     document.getElementById('movieFormAlert')?.classList.add('d-none');
 }
 
-function renderMovieRelationChips(selectedTopicIds = [], selectedActorIds = []) {
+let currentActorRolesMap = {};
+
+function renderActorRolesInputs() {
+    const wrap = document.getElementById('movieFormActorRolesWrap');
+    const box = document.getElementById('movieFormActorRolesBox');
+    if (!wrap || !box) return;
+
+    const selectedIds = Array.from(document.querySelectorAll('#movieFormActorsBox .admin-pick-chip.is-selected'))
+        .map((el) => Number(el.getAttribute('data-pick-actor')))
+        .filter((n) => n > 0);
+
+    if (selectedIds.length === 0) {
+        wrap.classList.add('d-none');
+        box.innerHTML = '';
+        return;
+    }
+
+    const actorMap = new Map(adminState.actors.items.map((a) => [Number(a.id), a.name]));
+    box.innerHTML = selectedIds
+        .map((aid) => {
+            const name = actorMap.get(aid) || `#${aid}`;
+            const role = currentActorRolesMap[String(aid)] || '';
+            return `
+                <div class="col-12 col-md-6">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-dark text-light border-secondary border-opacity-50" style="min-width: 130px;">${escapeHtml(name)}</span>
+                        <input
+                            type="text"
+                            class="form-control form-control-dark actor-role-input"
+                            data-role-actor-id="${aid}"
+                            value="${escapeHtml(role)}"
+                            maxlength="150"
+                            placeholder="Tên nhân vật / vai diễn..."
+                        >
+                    </div>
+                </div>
+            `;
+        })
+        .join('');
+
+    box.querySelectorAll('.actor-role-input').forEach((inp) => {
+        inp.addEventListener('input', () => {
+            const aid = inp.getAttribute('data-role-actor-id');
+            if (aid) currentActorRolesMap[aid] = inp.value;
+        });
+    });
+    wrap.classList.remove('d-none');
+}
+
+function renderMovieRelationChips(selectedTopicIds = [], selectedActorIds = [], selectedActorRoles = {}) {
+    currentActorRolesMap = {};
+    if (selectedActorRoles && typeof selectedActorRoles === 'object') {
+        Object.entries(selectedActorRoles).forEach(([k, v]) => {
+            currentActorRolesMap[String(k)] = String(v || '');
+        });
+    }
+
     const tBox = document.getElementById('movieFormTopicsBox');
     const aBox = document.getElementById('movieFormActorsBox');
     const tSet = new Set(selectedTopicIds.map(Number));
@@ -652,10 +714,15 @@ function renderMovieRelationChips(selectedTopicIds = [], selectedActorIds = []) 
                 })
                 .join('');
             aBox.querySelectorAll('.admin-pick-chip').forEach((chip) => {
-                chip.addEventListener('click', () => chip.classList.toggle('is-selected'));
+                chip.addEventListener('click', () => {
+                    chip.classList.toggle('is-selected');
+                    renderActorRolesInputs();
+                });
             });
         }
     }
+
+    renderActorRolesInputs();
 }
 
 async function ensureTopicsAndActorsLoaded() {
@@ -678,6 +745,8 @@ async function openCreateMovieModal() {
     document.getElementById('movieFormImdb').value = '';
     document.getElementById('movieFormTmdb').value = '';
     document.getElementById('movieFormFeatured').checked = false;
+    document.getElementById('movieFormDirector').value = '';
+    document.getElementById('movieFormTrailer').value = '';
     categorySearchableSelect?.setValue('');
     countrySearchableSelect?.setValue('Mỹ');
     categorySearchableSelect?.close();
@@ -686,7 +755,7 @@ async function openCreateMovieModal() {
     updateImagePreview('movieBackdropPreviewBox', '');
 
     await ensureTopicsAndActorsLoaded();
-    renderMovieRelationChips([], []);
+    renderMovieRelationChips([], [], {});
 
     if (!movieFormModalInstance && window.bootstrap) {
         movieFormModalInstance = new bootstrap.Modal(document.getElementById('movieFormModal'));
@@ -705,12 +774,14 @@ async function openEditMovieModal(movieId) {
 
     let topicIds = [];
     let actorIds = [];
+    let actorRoles = {};
     try {
         const detailRes = await adminApiRequest(`/admin/movies/${movieId}`, 'GET');
         if (detailRes.data) {
             movie = { ...movie, ...detailRes.data };
             topicIds = Array.isArray(detailRes.data.topic_ids) ? detailRes.data.topic_ids : [];
             actorIds = Array.isArray(detailRes.data.actor_ids) ? detailRes.data.actor_ids : [];
+            actorRoles = detailRes.data.actor_roles && typeof detailRes.data.actor_roles === 'object' ? detailRes.data.actor_roles : {};
         }
     } catch {
         // Fallback dùng dữ liệu từ bảng
@@ -735,13 +806,15 @@ async function openEditMovieModal(movieId) {
     document.getElementById('movieFormImdb').value = movie.imdb_rating != null ? String(movie.imdb_rating) : '';
     document.getElementById('movieFormTmdb').value = movie.tmdb_rating != null ? String(movie.tmdb_rating) : '';
     document.getElementById('movieFormFeatured').checked = Number(movie.is_featured || 0) === 1;
+    document.getElementById('movieFormDirector').value = movie.director || '';
+    document.getElementById('movieFormTrailer').value = movie.trailer_url || '';
     document.getElementById('movieFormPoster').value = movie.poster_url || '';
     document.getElementById('movieFormBackdrop').value = movie.backdrop_url || '';
     document.getElementById('movieFormDescription').value = movie.description || '';
 
     updateImagePreview('moviePosterPreviewBox', movie.poster_url);
     updateImagePreview('movieBackdropPreviewBox', movie.backdrop_url);
-    renderMovieRelationChips(topicIds, actorIds);
+    renderMovieRelationChips(topicIds, actorIds, actorRoles);
 
     if (!movieFormModalInstance && window.bootstrap) {
         movieFormModalInstance = new bootstrap.Modal(document.getElementById('movieFormModal'));
@@ -766,6 +839,8 @@ async function handleMovieFormSubmit(e) {
     const imdbRaw = document.getElementById('movieFormImdb').value.trim();
     const tmdbRaw = document.getElementById('movieFormTmdb').value.trim();
     const isFeatured = document.getElementById('movieFormFeatured').checked ? 1 : 0;
+    const director = document.getElementById('movieFormDirector').value.trim();
+    const trailerUrl = document.getElementById('movieFormTrailer').value.trim();
     const posterUrl = document.getElementById('movieFormPoster').value.trim();
     const backdropUrl = document.getElementById('movieFormBackdrop').value.trim();
     const description = document.getElementById('movieFormDescription').value.trim();
@@ -776,6 +851,11 @@ async function handleMovieFormSubmit(e) {
     const actorIds = Array.from(document.querySelectorAll('#movieFormActorsBox .admin-pick-chip.is-selected'))
         .map((el) => Number(el.getAttribute('data-pick-actor')))
         .filter((n) => n > 0);
+    const actorRoles = {};
+    actorIds.forEach((aid) => {
+        const val = (currentActorRolesMap[String(aid)] || '').trim();
+        if (val) actorRoles[String(aid)] = val;
+    });
 
     if (!title || !categoryId || !country) {
         showMovieFormError('Vui lòng nhập Tên phim, chọn Thể loại và Quốc gia.');
@@ -789,7 +869,9 @@ async function handleMovieFormSubmit(e) {
         description: description || null,
         poster_url: posterUrl || null,
         backdrop_url: backdropUrl || null,
+        trailer_url: trailerUrl || null,
         country: country || 'Mỹ',
+        director: director || null,
         release_year: yearRaw ? Number(yearRaw) : null,
         type,
         status,
@@ -799,6 +881,7 @@ async function handleMovieFormSubmit(e) {
         is_featured: isFeatured,
         topic_ids: topicIds,
         actor_ids: actorIds,
+        actor_roles: actorRoles,
     };
 
     if (slug) {
@@ -1699,7 +1782,13 @@ async function loadAdminComments() {
         tbody.innerHTML = items
             .map((item) => {
                 const avatar = escapeHtml(resolveAvatarUrl(item.avatar_url));
-                const watchUrl = `../watch.html?slug=${encodeURIComponent(item.movie_slug)}`;
+                const detailUrl = `../movie.html?slug=${encodeURIComponent(item.movie_slug)}`;
+                const spoilerBadge = Number(item.is_spoiler) === 1
+                    ? `<span class="badge bg-warning text-dark me-1" style="font-size: 0.68rem;">⚠ Spoiler</span>`
+                    : '';
+                const gifBadge = item.gif_url
+                    ? `<div class="mt-1"><a href="${escapeHtml(item.gif_url)}" target="_blank" rel="noopener" class="d-inline-block"><img src="${escapeHtml(item.gif_url)}" alt="GIF" style="max-width: 110px; max-height: 70px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.14);" loading="lazy"></a><span class="badge bg-info text-dark ms-1 align-top" style="font-size: 0.65rem;">GIF</span></div>`
+                    : '';
 
                 return `
                     <tr>
@@ -1716,12 +1805,12 @@ async function loadAdminComments() {
                             </div>
                         </td>
                         <td>
-                            <a href="${watchUrl}" target="_blank" rel="noopener" class="text-warning text-decoration-none small fw-medium">
+                            <a href="${detailUrl}" target="_blank" rel="noopener" class="text-warning text-decoration-none small fw-medium">
                                 ${escapeHtml(item.movie_title)} ↗
                             </a>
                         </td>
                         <td class="small text-light" style="max-width: 420px; white-space: pre-line;">
-                            ${escapeHtml(item.content)}
+                            ${spoilerBadge}${escapeHtml(item.content || '')}${gifBadge}
                         </td>
                         <td class="small text-secondary text-nowrap">${escapeHtml(item.created_at || '—')}</td>
                         <td class="text-end text-nowrap">
@@ -1843,6 +1932,7 @@ function switchAdminSection(sectionName) {
         actors: 'Quản lý Diễn viên',
         users: 'Quản lý người dùng',
         comments: 'Kiểm duyệt bình luận',
+        reports: 'Hộp thư báo lỗi phát phim',
     };
 
     const topbarTitle = document.getElementById('adminTopbarTitle');
@@ -1872,6 +1962,9 @@ function switchAdminSection(sectionName) {
     }
     if (sectionName === 'comments' && !adminState.comments.loaded) {
         loadAdminComments();
+    }
+    if (sectionName === 'reports') {
+        loadAdminReports();
     }
 
     closeMobileSidebar();
@@ -2367,6 +2460,115 @@ function bindActorEvents() {
     });
 }
 
+function updateReportsPendingBadge(count) {
+    adminState.reports.pendingCount = Number(count || 0);
+    const badge = document.getElementById('adminReportsPendingBadge');
+    if (!badge) return;
+    if (adminState.reports.pendingCount > 0) {
+        badge.textContent = String(adminState.reports.pendingCount);
+        badge.classList.remove('d-none');
+    } else {
+        badge.classList.add('d-none');
+    }
+}
+
+async function loadAdminReports() {
+    const tbody = document.getElementById('adminReportsTableBody');
+    const countText = document.getElementById('adminReportsCountText');
+    if (!tbody) return;
+
+    tbody.innerHTML = `<tr><td colspan="6" class="text-center py-5 text-secondary"><div class="spinner-border spinner-border-sm text-warning me-2"></div>Đang tải báo lỗi...</td></tr>`;
+    try {
+        const st = adminState.reports.status || 'all';
+        const res = await adminApiRequest(`/admin/reports?status=${encodeURIComponent(st)}&limit=50`, 'GET');
+        const items = res.data?.items || [];
+        const pending = res.data?.pending_count || 0;
+        adminState.reports.items = items;
+        adminState.reports.loaded = true;
+        updateReportsPendingBadge(pending);
+
+        if (countText) {
+            countText.textContent = `Tổng ${items.length} báo lỗi • ${pending} chờ xử lý`;
+        }
+
+        if (items.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="6" class="text-center py-5 text-secondary">Không có báo lỗi phát phim nào.</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = items
+            .map((r) => {
+                const isPending = r.status === 'pending';
+                const statusBadge = isPending
+                    ? `<span class="badge bg-warning text-dark">Chờ xử lý</span>`
+                    : `<span class="badge bg-success">Đã xử lý</span>`;
+                const watchUrl = `../watch.html?slug=${encodeURIComponent(r.movie_slug)}&ep=${r.episode_number}`;
+                const nextStatus = isPending ? 'resolved' : 'pending';
+                const toggleLbl = isPending ? '✓ Đã xong' : 'Mở lại';
+                const toggleCls = isPending ? 'btn-outline-success' : 'btn-outline-warning';
+
+                return `
+                    <tr>
+                        <td>
+                            <a href="${watchUrl}" target="_blank" rel="noopener" class="text-warning text-decoration-none fw-semibold small d-block">
+                                ${escapeHtml(r.movie_title)} ↗
+                            </a>
+                            <span class="small text-secondary">Tập ${r.episode_number}${r.episode_title ? ' — ' + escapeHtml(r.episode_title) : ''}</span>
+                        </td>
+                        <td class="small text-light">${escapeHtml(r.username || 'Khách')}</td>
+                        <td class="small">
+                            <div class="text-white fw-semibold">${escapeHtml(r.reason)}</div>
+                            ${r.note ? `<div class="text-secondary mt-1" style="white-space: pre-line;">${escapeHtml(r.note)}</div>` : ''}
+                        </td>
+                        <td>${statusBadge}</td>
+                        <td class="small text-secondary text-nowrap">${escapeHtml(r.created_at || '')}</td>
+                        <td class="text-end text-nowrap">
+                            <button type="button" class="btn btn-sm ${toggleCls} me-1 btn-toggle-report" data-id="${r.id}" data-next="${nextStatus}">${toggleLbl}</button>
+                            <button type="button" class="btn btn-sm btn-outline-danger btn-del-report" data-id="${r.id}">Xóa</button>
+                        </td>
+                    </tr>
+                `;
+            })
+            .join('');
+
+        tbody.querySelectorAll('.btn-toggle-report').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+                const id = btn.getAttribute('data-id');
+                const next = btn.getAttribute('data-next');
+                btn.disabled = true;
+                try {
+                    const up = await adminApiRequest(`/admin/reports/${id}/status`, 'PUT', { status: next });
+                    updateReportsPendingBadge(up.data?.pending_count || 0);
+                    showToast(next === 'resolved' ? 'Đã đánh dấu xử lý xong!' : 'Đã mở lại báo lỗi.');
+                    loadAdminReports();
+                } catch (err) {
+                    showToast(err.message || 'Cập nhật thất bại', 'error');
+                    btn.disabled = false;
+                }
+            });
+        });
+
+        tbody.querySelectorAll('.btn-del-report').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+                const id = btn.getAttribute('data-id');
+                if (!confirm('Xóa báo lỗi này?')) return;
+                btn.disabled = true;
+                try {
+                    const del = await adminApiRequest(`/admin/reports/${id}`, 'DELETE');
+                    updateReportsPendingBadge(del.data?.pending_count || 0);
+                    showToast('Đã xóa báo lỗi');
+                    loadAdminReports();
+                } catch (err) {
+                    showToast(err.message || 'Xóa thất bại', 'error');
+                    btn.disabled = false;
+                }
+            });
+        });
+    } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-danger">${escapeHtml(err.message)}</td></tr>`;
+    }
+}
+
 async function initAdminPage() {
     const isAdmin = await verifyAdminAccess();
     if (!isAdmin) return;
@@ -2383,6 +2585,16 @@ async function initAdminPage() {
     });
 
     bindAdminEvents();
+    document.getElementById('adminFilterReportStatus')?.addEventListener('change', (e) => {
+        adminState.reports.status = e.target.value;
+        loadAdminReports();
+    });
+    document.getElementById('btnAdminRefreshReports')?.addEventListener('click', loadAdminReports);
+    // Nạp nhanh số báo lỗi chờ xử lý lên badge Sidebar
+    adminApiRequest('/admin/reports?status=pending&limit=1', 'GET')
+        .then((res) => updateReportsPendingBadge(res.data?.pending_count || 0))
+        .catch(() => {});
+
     loadDashboardStats();
     loadAdminFilters();
     loadAdminMovies();
