@@ -7,6 +7,11 @@ backend/config/google.php
 # Tài liệu nội bộ & quy tắc agent (chỉ lưu local, không push lên GitHub)
 docs/
 AGENTS.md
+.agents/
+
+# File tạm xuất danh sách video từ Google Drive
+videos.json
+videos.csv
 
 # File ảnh đại diện do người dùng tải lên (giữ lại thư mục nhờ .gitkeep)
 backend/uploads/avatars/*
